@@ -15,9 +15,8 @@ import {
 } from '../engine/index.ts'
 import { useGame } from '../store/gameStore.ts'
 import { LAYER, toWorld } from './coords.ts'
+import { TAP_SLOP } from './shared.ts'
 import { edgeSegment } from './trackGeometry.ts'
-
-const TAP_SLOP = 8
 
 function humanActor(game: GameState | null): string | null {
   if (!game) return null

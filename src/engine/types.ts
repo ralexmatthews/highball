@@ -136,7 +136,7 @@ export interface LogEntry {
 }
 
 export interface GameState {
-  version: 1
+  version: number
   seed: number
   rng: RngState
   options: GameOptions

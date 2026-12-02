@@ -46,6 +46,11 @@ function withDice(s: GameState, dice: number[]): GameState {
   return { ...s, rng: rngFor(dice) }
 }
 
+// Rock Island from Kansas City through Topeka to Wichita.
+function kcToWichita() {
+  return [...legEdges('kansas_city', 'topeka', 'ri'), ...legEdges('topeka', 'wichita', 'ri')]
+}
+
 const P0 = 'p0'
 const P1 = 'p1'
 const P2 = 'p2'
@@ -139,9 +144,12 @@ describe('destinations', () => {
 
 describe('movement', () => {
   it('moves exactly the roll, then charges the bank once and ends the turn', () => {
-    // Chicago → Peoria → St. Louis on D&L, heading for New Orleans.
+    // Chicago → Springfield → St. Louis on GM&O, heading for New Orleans.
     let s = midGame(['chicago', 'boston'], { destination: 'new_orleans' })
-    const route = [...legEdges('chicago', 'peoria', 'dl'), ...legEdges('peoria', 'st_louis', 'dl')]
+    const route = [
+      ...legEdges('chicago', 'springfield_il', 'gmo'),
+      ...legEdges('springfield_il', 'st_louis', 'gmo'),
+    ]
     const roll = Math.min(route.length, 5)
     s = withDice(s, [roll - 1, 1])
     s = must(s, { type: 'rollMove', player: P0 })
@@ -152,16 +160,16 @@ describe('movement', () => {
   })
 
   it('stops on arrival, pays the payoff and offers a purchase', () => {
-    let s = midGame(['chicago', 'boston'], { destination: 'peoria' })
-    const route = legEdges('chicago', 'peoria', 'dl')
+    let s = midGame(['chicago', 'boston'], { destination: 'springfield_il' })
+    const route = legEdges('chicago', 'springfield_il', 'gmo')
     s = withDice(s, [5, 6])
     s = must(s, { type: 'rollMove', player: P0 })
     s = walk(s, route)
-    const pay = payout('chicago', 'peoria')
+    const pay = payout('chicago', 'springfield_il')
     expect(s.phase.kind).toBe('purchase')
     expect(s.players[0]!.cash).toBe(STARTING_CASH + pay - BANK_FEE)
     expect(s.players[0]!.destination).toBeNull()
-    expect(s.players[0]!.origin).toBe('peoria')
+    expect(s.players[0]!.origin).toBe('springfield_il')
     expect(s.turn.movesLeft).toBeGreaterThan(0)
     expect(legalSteps(s)).toEqual([])
   })
@@ -170,7 +178,7 @@ describe('movement', () => {
     let s = midGame(['chicago', 'boston'], { destination: 'new_orleans' })
     s = withDice(s, [2, 3])
     s = must(s, { type: 'rollMove', player: P0 })
-    const far = legEdges('dallas', 'houston', 'gcp')[0]!
+    const far = legEdges('dallas', 'houston', 'sp')[0]!
     expect(apply(s, { type: 'step', player: P0, edge: far }).error).toMatch(/not available/)
   })
 
@@ -228,7 +236,10 @@ describe('bonus turns', () => {
 
   it('moves the colored die after the normal roll', () => {
     let s = rollWith('superchief', [1, 2])
-    const route = [...legEdges('chicago', 'peoria', 'dl'), ...legEdges('peoria', 'st_louis', 'dl')]
+    const route = [
+      ...legEdges('chicago', 'springfield_il', 'gmo'),
+      ...legEdges('springfield_il', 'st_louis', 'gmo'),
+    ]
     s = walk(s, route.slice(0, 3))
     expect(s.phase.kind).toBe('bonus')
     s = withDice(s, [2])
@@ -239,12 +250,12 @@ describe('bonus turns', () => {
   })
 
   it('starts the next trip with the bonus after arriving mid-turn', () => {
-    let s = midGame(['chicago', 'boston'], { destination: 'peoria' })
+    let s = midGame(['chicago', 'boston'], { destination: 'springfield_il' })
     s.players[0]!.train = 'superchief'
     s.turn.trainAtStart = 'superchief'
     s = withDice(s, [6, 5])
     s = must(s, { type: 'rollMove', player: P0 })
-    s = walk(s, legEdges('chicago', 'peoria', 'dl'))
+    s = walk(s, legEdges('chicago', 'springfield_il', 'gmo'))
     expect(s.phase.kind).toBe('purchase')
     s = must(s, { type: 'skipPurchase', player: P0 })
     expect(s.phase.kind).toBe('startTrip')
@@ -264,7 +275,10 @@ describe('user fees', () => {
   function rideChicagoStLouis(setup: (s: GameState) => void, steps?: number) {
     let s = midGame(['chicago', 'boston', 'miami'], { destination: 'new_orleans' })
     setup(s)
-    const route = [...legEdges('chicago', 'peoria', 'dl'), ...legEdges('peoria', 'st_louis', 'dl')]
+    const route = [
+      ...legEdges('chicago', 'springfield_il', 'gmo'),
+      ...legEdges('springfield_il', 'st_louis', 'gmo'),
+    ]
     const n = steps ?? route.length
     s = withDice(s, [n - 1, 1])
     s = must(s, { type: 'rollMove', player: P0 })
@@ -272,24 +286,24 @@ describe('user fees', () => {
   }
 
   it('is free on your own railroad', () => {
-    const s = rideChicagoStLouis((g) => (g.owners['dl'] = P0))
+    const s = rideChicagoStLouis((g) => (g.owners['gmo'] = P0))
     expect(s.players[0]!.cash).toBe(STARTING_CASH)
   })
 
   it("pays another player's railroad", () => {
-    const s = rideChicagoStLouis((g) => (g.owners['dl'] = P1))
+    const s = rideChicagoStLouis((g) => (g.owners['gmo'] = P1))
     expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE)
     expect(s.players[1]!.cash).toBe(STARTING_CASH + FOREIGN_FEE)
   })
 
   it('pays each owner only once per turn, plus the bank once', () => {
     let s = midGame(['st_louis', 'boston', 'miami'], { destination: 'denver' })
-    s.owners['rmc'] = P1
-    s.owners['str'] = P1
+    s.owners['mp'] = P1
+    s.owners['ri'] = P1
     const route = [
-      ...legEdges('st_louis', 'kansas_city', 'rmc'),
-      legEdges('kansas_city', 'wichita', 'str')[0]!,
-      ...legEdges('kansas_city', 'wichita', 'str').slice(1),
+      ...legEdges('st_louis', 'kansas_city', 'mp'),
+      kcToWichita()[0]!,
+      ...kcToWichita().slice(1),
     ]
     const n = Math.min(route.length, 11)
     s = withDice(s, [n - 6 > 0 ? n - 6 : 1, n - 6 > 0 ? 6 : n - 1])
@@ -301,16 +315,16 @@ describe('user fees', () => {
 
   it('pays the bank and each different owner', () => {
     let s = midGame(['st_louis', 'boston', 'miami'], { destination: 'denver' })
-    s.owners['rmc'] = P1
-    const a = legEdges('st_louis', 'kansas_city', 'rmc')
-    const b = legEdges('kansas_city', 'wichita', 'str')
+    s.owners['mp'] = P1
+    const a = legEdges('st_louis', 'kansas_city', 'mp')
+    const b = kcToWichita()
     s = withDice(s, [a.length, 1])
     s = must(s, { type: 'rollMove', player: P0 })
     s = walk(s, [...a, b[0]!])
     expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE - BANK_FEE)
     s = midGame(['st_louis', 'boston', 'miami'], { destination: 'denver' })
-    s.owners['rmc'] = P1
-    s.owners['str'] = P2
+    s.owners['mp'] = P1
+    s.owners['ri'] = P2
     s = withDice(s, [a.length, 1])
     s = must(s, { type: 'rollMove', player: P0 })
     s = walk(s, [...a, b[0]!])
@@ -319,37 +333,40 @@ describe('user fees', () => {
   })
 
   it('charges $10,000 once every railroad has been sold, even after a sale back to the bank', () => {
-    let s = midGame(['chicago', 'boston', 'miami'], { destination: 'peoria' })
+    let s = midGame(['chicago', 'boston', 'miami'], { destination: 'springfield_il' })
     for (const r of BOARD.railroads) s.owners[r.id] = P2
-    s.owners['dl'] = null
+    s.owners['gmo'] = null
     s.players[0]!.cash = 100_000
     s = withDice(s, [6, 5])
     s = must(s, { type: 'rollMove', player: P0 })
-    s = walk(s, legEdges('chicago', 'peoria', 'dl'))
-    s = must(s, { type: 'buyRailroad', player: P0, railroad: 'dl' })
+    s = walk(s, legEdges('chicago', 'springfield_il', 'gmo'))
+    s = must(s, { type: 'buyRailroad', player: P0, railroad: 'gmo' })
     expect(s.allSoldOnce).toBe(true)
-    s.owners['ksc'] = null
+    s.owners['prr'] = null
     expect(s.allSoldOnce).toBe(true)
   })
 
   it('uses the $10,000 fee for foreign lines after all are sold', () => {
     const s = rideChicagoStLouis((g) => {
-      g.owners['dl'] = P1
+      g.owners['gmo'] = P1
       g.allSoldOnce = true
     })
     expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE_ALL_SOLD)
   })
 
   it('keeps an established train on the old rate while it stays on the line', () => {
-    const route = [...legEdges('chicago', 'peoria', 'dl'), ...legEdges('peoria', 'st_louis', 'dl')]
-    // Turn 1: ride two dots of bank-owned D&L.
+    const route = [
+      ...legEdges('chicago', 'springfield_il', 'gmo'),
+      ...legEdges('springfield_il', 'st_louis', 'gmo'),
+    ]
+    // Turn 1: ride two dots of bank-owned GM&O.
     let s = midGame(['chicago', 'boston'], { destination: 'new_orleans' })
     s = withDice(s, [1, 1])
     s = must(s, { type: 'rollMove', player: P0 })
     s = walk(s, route.slice(0, 2))
-    expect(s.players[0]!.established).toEqual({ railroad: 'dl', rate: BANK_FEE })
-    // p1 buys D&L before p0's next turn.
-    s.owners['dl'] = P1
+    expect(s.players[0]!.established).toEqual({ railroad: 'gmo', rate: BANK_FEE })
+    // p1 buys GM&O before p0's next turn.
+    s.owners['gmo'] = P1
     // Skip p1's turn.
     s.current = 0
     s.turn = {
@@ -369,48 +386,48 @@ describe('user fees', () => {
   })
 
   it('loses establishment after riding another line', () => {
-    let s = midGame(['peoria', 'boston'], { destination: 'new_orleans' })
-    s.players[0]!.established = { railroad: 'ksc', rate: BANK_FEE }
-    s.owners['dl'] = P1
+    let s = midGame(['springfield_il', 'boston'], { destination: 'new_orleans' })
+    s.players[0]!.established = { railroad: 'prr', rate: BANK_FEE }
+    s.owners['gmo'] = P1
     s.turn.establishedActive = true
     s = withDice(s, [1, 1])
     s = must(s, { type: 'rollMove', player: P0 })
-    s = walk(s, legEdges('peoria', 'st_louis', 'dl').slice(0, 2))
+    s = walk(s, legEdges('springfield_il', 'st_louis', 'gmo').slice(0, 2))
     expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE)
   })
 })
 
 describe('purchasing', () => {
   function atPurchase(cash = 60_000): GameState {
-    let s = midGame(['chicago', 'boston'], { destination: 'peoria' })
+    let s = midGame(['chicago', 'boston'], { destination: 'springfield_il' })
     s.players[0]!.cash = cash
     s = withDice(s, [6, 5])
     s = must(s, { type: 'rollMove', player: P0 })
-    return walk(s, legEdges('chicago', 'peoria', 'dl'))
+    return walk(s, legEdges('chicago', 'springfield_il', 'gmo'))
   }
 
   it('only allows buying right after a payoff', () => {
-    const s = midGame(['chicago', 'boston'], { destination: 'peoria' })
-    expect(apply(s, { type: 'buyRailroad', player: P0, railroad: 'dl' }).error).toBeDefined()
+    const s = midGame(['chicago', 'boston'], { destination: 'springfield_il' })
+    expect(apply(s, { type: 'buyRailroad', player: P0, railroad: 'gmo' }).error).toBeDefined()
   })
 
   it('buys one railroad and ends the turn', () => {
     let s = atPurchase()
     const before = s.players[0]!.cash
-    s = must(s, { type: 'buyRailroad', player: P0, railroad: 'olp' })
-    expect(s.owners['olp']).toBe(P0)
-    expect(s.players[0]!.cash).toBe(before - getRailroad('olp').price)
+    s = must(s, { type: 'buyRailroad', player: P0, railroad: 'atsf' })
+    expect(s.owners['atsf']).toBe(P0)
+    expect(s.players[0]!.cash).toBe(before - getRailroad('atsf').price)
     expect(s.current).toBe(1)
   })
 
   it('cannot buy an owned railroad or without cash', () => {
     let s = atPurchase()
-    s.owners['olp'] = P1
-    expect(apply(s, { type: 'buyRailroad', player: P0, railroad: 'olp' }).error).toMatch(
+    s.owners['atsf'] = P1
+    expect(apply(s, { type: 'buyRailroad', player: P0, railroad: 'atsf' }).error).toMatch(
       /not for sale/,
     )
     s = atPurchase(0)
-    expect(apply(s, { type: 'buyRailroad', player: P0, railroad: 'olp' }).error).toMatch(/cash/)
+    expect(apply(s, { type: 'buyRailroad', player: P0, railroad: 'atsf' }).error).toMatch(/cash/)
   })
 
   it('upgrades to express, then super chief at full price', () => {
@@ -431,12 +448,12 @@ describe('purchasing', () => {
 describe('debt and auctions', () => {
   function inDebt(withRailroad: boolean): GameState {
     let s = midGame(['chicago', 'boston', 'miami'], { destination: 'new_orleans' })
-    s.owners['dl'] = P1
+    s.owners['gmo'] = P1
     s.players[0]!.cash = 2_000
-    if (withRailroad) s.owners['pcr'] = P0
+    if (withRailroad) s.owners['up'] = P0
     s = withDice(s, [1, 1])
     s = must(s, { type: 'rollMove', player: P0 })
-    return walk(s, legEdges('chicago', 'peoria', 'dl').slice(0, 2))
+    return walk(s, legEdges('chicago', 'springfield_il', 'gmo').slice(0, 2))
   }
 
   it('eliminates a player who has nothing to sell, bank covers creditors', () => {
@@ -449,21 +466,21 @@ describe('debt and auctions', () => {
   it('forces a sale; the bank buys unsold railroads at half price', () => {
     let s = inDebt(true)
     expect(s.phase.kind).toBe('debt')
-    expect(apply(s, { type: 'sellRailroad', player: P0, railroad: 'dl' }).error).toBeDefined()
-    s = must(s, { type: 'sellRailroad', player: P0, railroad: 'pcr' })
+    expect(apply(s, { type: 'sellRailroad', player: P0, railroad: 'gmo' }).error).toBeDefined()
+    s = must(s, { type: 'sellRailroad', player: P0, railroad: 'up' })
     expect(s.phase.kind).toBe('auction')
     expect(actor(s)).toBe(P1)
     s = must(s, { type: 'passBid', player: P1 })
     s = must(s, { type: 'passBid', player: P2 })
-    expect(s.owners['pcr']).toBeNull()
-    const half = getRailroad('pcr').price / 2
+    expect(s.owners['up']).toBeNull()
+    const half = getRailroad('up').price / 2
     expect(s.players[0]!.cash).toBe(2_000 + half - FOREIGN_FEE)
     expect(s.current).toBe(1)
   })
 
   it('runs an auction to the highest bidder', () => {
     let s = inDebt(true)
-    s = must(s, { type: 'sellRailroad', player: P0, railroad: 'pcr' })
+    s = must(s, { type: 'sellRailroad', player: P0, railroad: 'up' })
     const ph = s.phase
     if (ph.kind !== 'auction') throw new Error('expected auction')
     expect(apply(s, { type: 'bid', player: P1, amount: ph.minBid - 500 }).error).toMatch(/Minimum/)
@@ -473,7 +490,7 @@ describe('debt and auctions', () => {
     s = must(s, { type: 'bid', player: P2, amount: ph.minBid + 1000 })
     expect(actor(s)).toBe(P1)
     s = must(s, { type: 'passBid', player: P1 })
-    expect(s.owners['pcr']).toBe(P2)
+    expect(s.owners['up']).toBe(P2)
     expect(s.players[2]!.cash).toBe(STARTING_CASH - ph.minBid - 1000)
     expect(s.players[0]!.cash).toBe(2_000 + ph.minBid + 1000 - FOREIGN_FEE)
   })
@@ -503,7 +520,7 @@ describe('declaring and winning', () => {
   })
 
   it('heads home after declaring and wins on arrival with enough cash', () => {
-    let s = must(richAt('peoria', 'chicago'), { type: 'declare', player: P0 })
+    let s = must(richAt('springfield_il', 'chicago'), { type: 'declare', player: P0 })
     expect(s.players[0]!.declared).toBe(true)
     s = withDice(s, [...regionDice('pacific'), ...cityDice('pacific', 'seattle')])
     s = must(s, { type: 'rollRegion', player: P0 })
@@ -511,7 +528,7 @@ describe('declaring and winning', () => {
     expect(s.players[0]!.destination).toBe('seattle')
     s = withDice(s, [6, 5])
     s = must(s, { type: 'rollMove', player: P0 })
-    s = walk(s, legEdges('peoria', 'chicago', 'dl'))
+    s = walk(s, legEdges('springfield_il', 'chicago', 'gmo'))
     expect(s.winner).toBe(P0)
   })
 
@@ -520,8 +537,8 @@ describe('declaring and winning', () => {
     s.players[0]!.declared = true
     s.players[0]!.declaredFrom = 'denver'
     s.players[0]!.destination = 'seattle'
-    // p1 is the mover; put p0 one dot down the D&L.
-    const route = legEdges('chicago', 'peoria', 'dl')
+    // p1 is the mover; put p0 one dot down the GM&O.
+    const route = legEdges('chicago', 'springfield_il', 'gmo')
     const dot = BOARD.edges[route[0]!]!
     s.players[0]!.at = dot.a === nodeOfCity('chicago') ? dot.b : dot.a
     s.current = 1
@@ -542,13 +559,13 @@ describe('declaring and winning', () => {
     const p = s.players[0]!
     p.declared = false
     p.declaredFrom = 'denver'
-    p.destination = 'peoria'
+    p.destination = 'springfield_il'
     p.origin = 'chicago'
     s.phase = { kind: 'move' }
     s = withDice(s, [6, 5])
     s = must(s, { type: 'rollMove', player: P0 })
-    s = walk(s, legEdges('chicago', 'peoria', 'dl'))
-    expect(s.players[0]!.cash).toBe(100_000 + payout('denver', 'peoria') - BANK_FEE)
+    s = walk(s, legEdges('chicago', 'springfield_il', 'gmo'))
+    expect(s.players[0]!.cash).toBe(100_000 + payout('denver', 'springfield_il') - BANK_FEE)
   })
 
   it('a declarer who falls below the amount is no longer declared', () => {
@@ -558,17 +575,17 @@ describe('declaring and winning', () => {
     s.phase = { kind: 'move' }
     s = withDice(s, [1, 1])
     s = must(s, { type: 'rollMove', player: P0 })
-    s = walk(s, legEdges('chicago', 'peoria', 'dl').slice(0, 2))
+    s = walk(s, legEdges('chicago', 'springfield_il', 'gmo').slice(0, 2))
     expect(s.players[0]!.declared).toBe(false)
   })
 
   it('ends when only one player is left', () => {
     let s = midGame(['chicago', 'boston'], { destination: 'new_orleans' })
-    s.owners['dl'] = P1
+    s.owners['gmo'] = P1
     s.players[0]!.cash = 0
     s = withDice(s, [1, 1])
     s = must(s, { type: 'rollMove', player: P0 })
-    s = walk(s, legEdges('chicago', 'peoria', 'dl').slice(0, 2))
+    s = walk(s, legEdges('chicago', 'springfield_il', 'gmo').slice(0, 2))
     expect(s.phase.kind).toBe('gameOver')
     expect(s.winner).toBe(P1)
   })

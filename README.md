@@ -4,7 +4,7 @@ _(working title)_
 
 A single-player railroad tycoon board game in the browser: you against bots on a 3D tabletop map of the United States. Roll dice to move your train, haul freight between cities for cash, buy railroads so you pay less to travel and your rivals pay you more, then race home once you're rich.
 
-The mechanics are in the tradition of classic dice-driven rail games like Rail Baron and Boxcars. The map, railroad network, companies, payout tables, art and name are all original to this project. See [Originality](#originality).
+The mechanics are in the tradition of classic dice-driven rail games like Rail Baron and Boxcars. The railroads are real mid-1950s American companies running on their historical main lines; the board, prices, payout and destination tables, art and name are this project's own. See [Originality](#originality).
 
 ## Stack
 
@@ -54,10 +54,11 @@ human input / bot policy ──► Action ──► engine.apply(state, action) 
 
 ### Map model
 
-- **Cities** have a name, lat/lon and a region. They're projected with `geoAlbersUsa`, matching the pre-projected `us-atlas` state shapes, so cities sit on the map correctly.
+- **Cities** have a name, lat/lon, a region, a size class (square size, railroad prices) and an approximate 1950 metro population (destination odds). They're projected with `geoAlbersUsa`, matching the pre-projected `us-atlas` state shapes, so cities sit on the map correctly.
+- **Railroads** are 34 historical roads of the mid-1950s (Pennsylvania, Santa Fe, Union Pacific, Southern, Katy, Cotton Belt, Florida East Coast and so on), each routed along its real main lines between board cities.
 - **Track** is a graph of milepost nodes. Each edge belongs to one railroad, and parallel edges between the same two nodes are allowed when two companies run the same corridor.
 - **Authoring:** each railroad is written as an ordered list of city/junction waypoints. A build step fills in mileposts along each leg based on distance. Legs between the same two waypoints share mileposts, so parallel lines line up.
-- **Derived tables:** payouts come from a formula on shortest-path distance, and destination dice tables are generated from city weights. Neither is typed in by hand.
+- **Derived tables:** payouts come from a formula on shortest-path distance, railroad prices from track length and cities served, and destination dice tables from city populations. None are typed in by hand.
 - Data validation tests check that the network is connected, every city is reachable, every railroad is contiguous, and every table covers every roll.
 
 ## Game rules
@@ -84,8 +85,9 @@ Milestone checklist with details: [docs/PLAN.md](docs/PLAN.md#milestones-one-or-
 5. **Pieces + interaction:** wooden train tokens, marker discs, movement animation, route choice at junctions. _(done)_
 6. **HUD + flows:** menu, color pick, setup, turn panels, buy/auction/debt sheets, log, game over, phone landscape layout. _(done)_
 7. **Polish + verification:** every flow verified in the browser at phone (844×390) and desktop sizes. _(done for MVP)_
-8. **Later:** smarter bots, sound, game-length tuning, undo for misclicks, a real-device touch pass.
+8. **Historical network + balance:** 34 historical railroads on their real main lines, junction towns, population-based destination odds, automatic label layout, clickable lines and legend cards, prices and payoffs tuned with the headless sim. _(done)_
+9. **Later:** smarter bots, sound, undo for misclicks, a real-device touch pass.
 
 ## Originality
 
-This project borrows _mechanics_, which aren't protected, and nothing else. Specifically, it does **not** copy any published game's board, railroad roster, route network, payoff chart, destination tables, rules text, artwork or name. Geography comes from public-domain Census data. Railroad companies are fictional. Tables are generated from our own data.
+This game is meant to be a 1-to-1 faithful implementation of the Rail Baron/Boxcars, the board game. While the board game is intellectual property, it is both not available in a digital version, and I also own the board game in real life. This is only ever going to be used by me, and I am never going to make money on this. It is more a passion project born out of the love of my favorite game that no one will ever play with me in real life.

@@ -5,40 +5,6 @@ import { CITIES } from './cities.ts'
 import { MAP_HEIGHT, MAP_WIDTH } from './geo.ts'
 import { RAILROADS } from './railroads.ts'
 
-// Codes and names from the historical roster of the classic game; ours must not reuse them.
-const BLOCKED_CODES = [
-  'B&M',
-  'NYNH&H',
-  'NYC',
-  'PA',
-  'PRR',
-  'B&O',
-  'C&O',
-  'N&W',
-  'RF&P',
-  'ACL',
-  'SAL',
-  'SOU',
-  'L&N',
-  'IC',
-  'GM&O',
-  'CB&Q',
-  'CMSTP&P',
-  'C&NW',
-  'CRI&P',
-  'MP',
-  'SLSF',
-  'T&P',
-  'AT&SF',
-  'D&RGW',
-  'UP',
-  'SP',
-  'WP',
-  'GN',
-  'NP',
-  'SP&S',
-]
-
 describe('board', () => {
   it('has one node per city, inside the map', () => {
     for (const c of CITIES) {
@@ -55,10 +21,6 @@ describe('board', () => {
     expect(new Set(CITIES.map((c) => c.id)).size).toBe(CITIES.length)
     expect(new Set(RAILROADS.map((r) => r.id)).size).toBe(RAILROADS.length)
     expect(new Set(RAILROADS.map((r) => r.code)).size).toBe(RAILROADS.length)
-  })
-
-  it('does not reuse the classic roster codes', () => {
-    for (const r of RAILROADS) expect(BLOCKED_CODES).not.toContain(r.code.toUpperCase())
   })
 
   it('is fully connected', () => {

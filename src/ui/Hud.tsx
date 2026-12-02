@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { getRailroad } from '../data/board.ts'
+import { BOARD, getRailroad } from '../data/board.ts'
 import { getCity } from '../data/cities.ts'
-import { BOARD } from '../data/board.ts'
-import { ownedRailroads, targetCity, type GameState, type LogEntry } from '../engine/index.ts'
+import {
+  fullRate,
+  ownedRailroads,
+  targetCity,
+  type GameState,
+  type LogEntry,
+} from '../engine/index.ts'
 import { PLAYER_HEX } from '../render/colors.ts'
 import { useGame } from '../store/gameStore.ts'
 import { ActionPanel } from './ActionPanel.tsx'
@@ -54,7 +59,65 @@ function Sheet({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
+function RailroadCard({ game, id }: { game: GameState; id: string }) {
+  const select = useGame((s) => s.selectRailroad)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && select(null)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [select])
+  const r = BOARD.railroadById[id]
+  if (!r) return null
+  const owner = game.players.find((p) => p.id === game.owners[id])
+  const me = game.players.find((p) => !p.isBot)
+  const fee = me ? fullRate(game, me.id, id) : null
+  const payee = fee?.payee ? game.players.find((p) => p.id === fee.payee) : null
+  return (
+    <div className="road-card" role="dialog" aria-label={r.name}>
+      <div className="road-card-head" style={{ borderColor: r.color }}>
+        <span className="road-chip" style={{ background: r.color }} />
+        <span className="road-card-title">
+          <b>{r.name}</b>
+          <span className="road-card-code">{r.code}</span>
+        </span>
+        <button type="button" className="btn small ghost" onClick={() => select(null)}>
+          ✕
+        </button>
+      </div>
+      <dl className="road-card-facts">
+        <dt>Owner</dt>
+        <dd>
+          {owner ? (
+            <span style={{ color: PLAYER_HEX[owner.color], fontWeight: 700 }}>
+              {owner.isBot ? owner.name : 'You'}
+            </span>
+          ) : (
+            'Bank (for sale)'
+          )}
+        </dd>
+        <dt>Price</dt>
+        <dd>{money(r.price)}</dd>
+        {fee && (
+          <>
+            <dt>Your fee</dt>
+            <dd>
+              {fee.payee === null
+                ? 'Free (yours)'
+                : `${money(fee.rate)} per turn to ${payee ? payee.name : 'the bank'}`}
+            </dd>
+          </>
+        )}
+        <dt>Length</dt>
+        <dd>{r.dots} spaces</dd>
+      </dl>
+      <div className="road-card-cities">{r.cities.map((c) => getCity(c).name).join(' · ')}</div>
+    </div>
+  )
+}
+
 function RailroadsSheet({ game }: { game: GameState }) {
+  const select = useGame((s) => s.selectRailroad)
+  const setSheet = useGame((s) => s.setSheet)
   const roads = [...BOARD.railroads].sort((a, b) => b.price - a.price)
   return (
     <Sheet title="Railroads">
@@ -71,7 +134,14 @@ function RailroadsSheet({ game }: { game: GameState }) {
           {roads.map((r) => {
             const owner = game.players.find((p) => p.id === game.owners[r.id])
             return (
-              <tr key={r.id}>
+              <tr
+                key={r.id}
+                className="clickable"
+                onClick={() => {
+                  select(r.id, { frame: true })
+                  setSheet(null)
+                }}
+              >
                 <td>
                   <span className="road-chip" style={{ background: r.color }} /> {r.code}
                 </td>
@@ -280,6 +350,7 @@ export function Hud() {
   const showOwnership = useGame((s) => s.showOwnership)
   const toggleOwnership = useGame((s) => s.toggleOwnership)
   const requestFocus = useGame((s) => s.requestFocus)
+  const selectedRailroad = useGame((s) => s.selectedRailroad)
   if (!game) return null
   return (
     <div className="hud">
@@ -306,6 +377,7 @@ export function Hud() {
         </button>
       </div>
       <ActionPanel />
+      {selectedRailroad && <RailroadCard game={game} id={selectedRailroad} />}
       <Toasts game={game} />
       <ErrorToast />
       {sheet === 'railroads' && <RailroadsSheet game={game} />}

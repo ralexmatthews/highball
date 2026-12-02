@@ -31,13 +31,13 @@ describe('automation', () => {
   it('continues on the same railroad between cities', () => {
     let s = midGame(['chicago', 'boston'], { destination: 'new_orleans' })
     s = must({ ...s, rng: rngFor([3, 3]) }, { type: 'rollMove', player: 'p0' })
-    const route = legEdges('chicago', 'peoria', 'dl')
+    const route = legEdges('chicago', 'springfield_il', 'gmo')
     s = must(s, { type: 'step', player: 'p0', edge: route[0]! })
     expect(nextAutoAction(s, opts)?.action).toEqual({ type: 'step', player: 'p0', edge: route[1] })
   })
 
   it('follows the planned route when auto-route is on', () => {
-    let s = midGame(['chicago', 'boston'], { destination: 'peoria' })
+    let s = midGame(['chicago', 'boston'], { destination: 'springfield_il' })
     s = must({ ...s, rng: rngFor([3, 3]) }, { type: 'rollMove', player: 'p0' })
     const next = nextAutoAction(s, { speed: 'fast', autoRoute: true })
     expect(next?.action.type).toBe('step')
@@ -61,7 +61,7 @@ describe('auction drop-out', () => {
     const s = newGame(3)
     s.phase = {
       kind: 'auction',
-      railroad: 'dl',
+      railroad: 'gmo',
       seller: 'p1',
       minBid: 8000,
       highBid: 8000,

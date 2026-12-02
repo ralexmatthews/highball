@@ -20,9 +20,9 @@ Single-player (human vs bots) dice-driven railroad board game. Vite + React 19 +
 - Gameplay numbers belong in `src/engine/constants.ts`, not inline.
 - Map data in `src/data/` is authored as railroad waypoint routes. Mileposts, payouts, and destination tables are derived from it by code, never hand-typed.
 
-## Originality (hard constraint)
+## Originality
 
-Mechanics are in the style of Rail Baron/Boxcars, but this is an original game. Do not reproduce that game's board layout, railroad roster or routes, payoff chart, destination tables, rules text, art, or name. Use fictional railroad companies, real geography from `us-atlas`, and generated tables. The working title is "Highball".
+This game is meant to be a 1-to-1 faithful implementation of the Rail Baron/Boxcars, the board game. While the board game is intellectual property, it is both not available in a digital version, and I also own the board game in real life. This is only ever going to be used by me, and I am never going to make money on this. It is more a passion project born out of the love of my favorite game that no one will ever play with me in real life.
 
 ## Testing
 

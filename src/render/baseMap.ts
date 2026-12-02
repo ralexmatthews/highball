@@ -4,6 +4,7 @@ import { BOARD } from '../data/board.ts'
 import { REGION_IDS, REGIONS, regionOfState, type RegionId } from '../data/regions.ts'
 import { BOARD_MAX_X, BOARD_MAX_Y, BOARD_MIN_X, BOARD_MIN_Y } from './coords.ts'
 import { FIPS_TO_POSTAL } from './fips.ts'
+import { legendCells } from './legend.ts'
 
 type Topology = Parameters<typeof feature>[0]
 type GeometryObject = Extract<Parameters<typeof merge>[1], unknown[]>[number]
@@ -187,24 +188,18 @@ export function strokeStyleSample(
 }
 
 function drawLegend(ctx: CanvasRenderingContext2D) {
-  const roads = BOARD.railroads
-  const perRow = Math.ceil(roads.length / 2)
-  const top = 632
-  const colW = (BOARD_MAX_X - BOARD_MIN_X - 40) / perRow
   ctx.save()
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
-  roads.forEach((r, i) => {
-    const row = Math.floor(i / perRow)
-    const col = i % perRow
-    const x = BOARD_MIN_X + 20 + col * colW
-    const y = top + row * 22
+  for (const c of legendCells()) {
+    const r = BOARD.railroadById[c.railroad]
+    if (!r) continue
     ctx.fillStyle = 'rgba(239,230,207,0.85)'
-    ctx.fillRect(x, y - 8, colW - 4, 18)
-    strokeStyleSample(ctx, r.style, r.color, x + 3, y - 2, colW - 10)
+    ctx.fillRect(c.x, c.y, c.w, c.h)
+    strokeStyleSample(ctx, r.style, r.color, c.x + 3, c.y + 6, c.w - 6)
     ctx.fillStyle = INK
     ctx.font = 'bold 6.5px Georgia, serif'
-    ctx.fillText(r.code, x + 3, y + 5)
-  })
+    ctx.fillText(r.code, c.x + 3, c.y + 13)
+  }
   ctx.restore()
 }

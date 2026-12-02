@@ -1,5 +1,5 @@
 import { BOARD } from '../data/board.ts'
-import { MAX_PLAYERS, MIN_PLAYERS, STARTING_CASH } from './constants.ts'
+import { MAX_PLAYERS, MIN_PLAYERS, STARTING_CASH, STATE_VERSION } from './constants.ts'
 import type { GameOptions, GameState, Player, TurnState } from './types.ts'
 
 export function freshTurn(p: Player): TurnState {
@@ -43,7 +43,7 @@ export function createGame(options: GameOptions): GameState {
   const first = players[0]
   if (!first) throw new Error('No players')
   return {
-    version: 1,
+    version: STATE_VERSION,
     seed: options.seed,
     rng: options.seed | 0,
     options,

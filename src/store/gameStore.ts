@@ -3,6 +3,7 @@ import {
   apply,
   createGame,
   PLAYER_COLORS,
+  STATE_VERSION,
   type Action,
   type GameState,
   type PlayerColor,
@@ -41,6 +42,9 @@ export interface GameStore {
   // Auction the human dropped out of; their turns in it pass automatically.
   auctionDropout: string | null
   showOwnership: boolean
+  selectedRailroad: string | null
+  // Bumped when the camera should frame the selected railroad.
+  frameSeq: number
   sheet: Sheet
   error: string | null
   focusSeq: number
@@ -52,6 +56,7 @@ export interface GameStore {
   setAutoRoute: (on: boolean) => void
   dropOutOfAuction: () => void
   toggleOwnership: () => void
+  selectRailroad: (id: string | null, opts?: { frame?: boolean }) => void
   setSheet: (sheet: Sheet) => void
   clearError: () => void
   requestFocus: () => void
@@ -70,7 +75,7 @@ export function loadSave(): GameState | null {
   if (!raw) return null
   try {
     const g = JSON.parse(raw) as GameState
-    return g.version === 1 && g.phase.kind !== 'gameOver' ? g : null
+    return g.version === STATE_VERSION && g.phase.kind !== 'gameOver' ? g : null
   } catch {
     return null
   }
@@ -152,6 +157,8 @@ export const useGame = create<GameStore>((set, get) => {
     autoRoute: false,
     auctionDropout: null,
     showOwnership: false,
+    selectedRailroad: null,
+    frameSeq: 0,
     sheet: null,
     error: null,
     focusSeq: 0,
@@ -169,14 +176,14 @@ export const useGame = create<GameStore>((set, get) => {
         opponents: opts.opponents,
         declareAmount: opts.declareAmount,
       })
-      set({ screen: 'game', game: null, sheet: null, error: null })
+      set({ screen: 'game', game: null, sheet: null, error: null, selectedRailroad: null })
       setGame(game)
     },
 
     continueGame() {
       const game = loadSave()
       if (!game) return
-      set({ screen: 'game', game: null, sheet: null, error: null })
+      set({ screen: 'game', game: null, sheet: null, error: null, selectedRailroad: null })
       setGame(game)
     },
 
@@ -222,6 +229,13 @@ export const useGame = create<GameStore>((set, get) => {
 
     toggleOwnership() {
       set({ showOwnership: !get().showOwnership })
+    },
+
+    selectRailroad(id, opts) {
+      set({
+        selectedRailroad: id,
+        frameSeq: id && opts?.frame ? get().frameSeq + 1 : get().frameSeq,
+      })
     },
 
     setSheet(sheet) {

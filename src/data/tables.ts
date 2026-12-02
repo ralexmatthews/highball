@@ -1,4 +1,5 @@
-import { CITIES, citiesInRegion } from './cities.ts'
+import { DEST_POP_EXPONENT } from '../engine/constants.ts'
+import { CITIES, citiesInRegion, type City } from './cities.ts'
 import { REGION_IDS, type RegionId } from './regions.ts'
 
 export type Parity = 'odd' | 'even'
@@ -33,37 +34,30 @@ function allSlots(): Slot[] {
 export function buildTable<T extends string>(items: { id: T; weight: number }[]): Table<T> {
   if (items.length === 0 || items.length > 22) throw new Error(`Bad table size ${items.length}`)
   const total = items.reduce((s, i) => s + i.weight, 0)
-  const assigned = new Map<T, Slot[]>(items.map((i) => [i.id, []]))
   const got = new Map<T, number>(items.map((i) => [i.id, 0]))
+  const covered = new Set<T>()
+  const table: Table<T> = { odd: [], even: [] }
   const slots = allSlots()
-  // Reserve the least likely slots for guaranteeing coverage.
-  const reserve = slots.slice(slots.length - items.length)
-  const open = slots.slice(0, slots.length - items.length)
-  for (const slot of open) {
-    let best = items[0]!
+  slots.forEach((slot, idx) => {
+    // Once the slots left only just cover the items without one, those items take them.
+    const uncovered = items.filter((i) => !covered.has(i.id))
+    const pool = slots.length - idx <= uncovered.length ? uncovered : items
+    let best = pool[0]!
     let bestDeficit = -Infinity
-    for (const item of items) {
+    for (const item of pool) {
       const deficit = item.weight / total - (got.get(item.id) ?? 0)
-      if (deficit > bestDeficit + 1e-12) {
+      const better =
+        deficit > bestDeficit + 1e-12 ||
+        (Math.abs(deficit - bestDeficit) <= 1e-12 && item.weight > best.weight)
+      if (better) {
         best = item
         bestDeficit = deficit
       }
     }
-    assigned.get(best.id)?.push(slot)
     got.set(best.id, (got.get(best.id) ?? 0) + slot.p)
-  }
-  // Each item gets one reserve slot: smallest-share items take reserve slots first.
-  const byShare = [...items].sort(
-    (a, b) => (got.get(a.id) ?? 0) - (got.get(b.id) ?? 0) || (a.id < b.id ? -1 : 1),
-  )
-  reserve.forEach((slot, i) => {
-    const item = byShare[i]
-    if (item) assigned.get(item.id)?.push(slot)
+    covered.add(best.id)
+    table[slot.parity][slot.sum - 2] = best.id
   })
-  const table: Table<T> = { odd: [], even: [] }
-  for (const [id, list] of assigned) {
-    for (const s of list) table[s.parity][s.sum - 2] = id
-  }
   return table
 }
 
@@ -83,16 +77,20 @@ export function tableProbability<T extends string>(table: Table<T>, id: T): numb
   return p
 }
 
+export function destinationWeight(c: City): number {
+  return c.pop ** DEST_POP_EXPONENT
+}
+
 export const REGION_TABLE: Table<RegionId> = buildTable(
   REGION_IDS.map((id) => ({
     id,
-    weight: CITIES.filter((c) => c.region === id).reduce((s, c) => s + c.weight, 0),
+    weight: CITIES.filter((c) => c.region === id).reduce((s, c) => s + destinationWeight(c), 0),
   })),
 )
 
 export const CITY_TABLES: Record<RegionId, Table<string>> = Object.fromEntries(
   REGION_IDS.map((r) => [
     r,
-    buildTable(citiesInRegion(r).map((c) => ({ id: c.id, weight: c.weight }))),
+    buildTable(citiesInRegion(r).map((c) => ({ id: c.id, weight: destinationWeight(c) }))),
   ]),
 ) as Record<RegionId, Table<string>>

@@ -44,6 +44,26 @@ describe('tables', () => {
     for (const c of CITIES) expect(tableProbability(CITY_TABLES[c.region], c.id)).toBeGreaterThan(0)
   })
 
+  it('makes much bigger cities at least as likely as small ones in the same region', () => {
+    for (const r of REGION_IDS) {
+      const cities = citiesInRegion(r)
+      const p = (id: string) => tableProbability(CITY_TABLES[r], id)
+      for (const big of cities)
+        for (const small of cities.filter((c) => c.pop * 4 <= big.pop))
+          expect(p(big.id) + 1e-9, `${big.id} vs ${small.id}`).toBeGreaterThanOrEqual(p(small.id))
+    }
+  })
+
+  it('keeps weight order even in a nearly full table', () => {
+    const items = [
+      { id: 'big', weight: 5 },
+      ...Array.from({ length: 20 }, (_, i) => ({ id: `t${i}`, weight: 1 })),
+    ]
+    const t = buildTable(items)
+    for (let i = 0; i < 20; i++)
+      expect(tableProbability(t, 'big')).toBeGreaterThan(tableProbability(t, `t${i}`))
+  })
+
   it('tracks weights roughly', () => {
     const t = buildTable([
       { id: 'a', weight: 3 },

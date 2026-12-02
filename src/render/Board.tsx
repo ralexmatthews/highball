@@ -13,7 +13,7 @@ export function Board() {
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ position: [0.3, 7.2, 4.4], fov: 38, near: 0.05, far: 60 }}
+      camera={{ position: [0.3, 7.2, 4.4], fov: 38, near: 0.5, far: 60 }}
       style={{ touchAction: 'none' }}
       onCreated={(st) => {
         // Dev hook so tooling can step frames while the tab is hidden.

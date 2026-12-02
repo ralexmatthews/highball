@@ -5,15 +5,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { BOARD } from '../data/board.ts'
 import { currentPlayer } from '../engine/index.ts'
 import { useGame } from '../store/gameStore.ts'
-import {
-  BOARD_MAX_X,
-  BOARD_MAX_Y,
-  BOARD_MIN_X,
-  BOARD_MIN_Y,
-  S,
-  boardCenter,
-  toWorld,
-} from './coords.ts'
+import { BOARD_MAX_X, BOARD_MAX_Y, BOARD_MIN_X, BOARD_MIN_Y, S, toWorld } from './coords.ts'
 
 const [minX, minZ] = toWorld(BOARD_MIN_X, BOARD_MIN_Y)
 const [maxX, maxZ] = toWorld(BOARD_MAX_X, BOARD_MAX_Y)
@@ -21,6 +13,8 @@ const [maxX, maxZ] = toWorld(BOARD_MAX_X, BOARD_MAX_Y)
 const TILT = 0.5
 const DIR = new Vector3(0, Math.cos(TILT), Math.sin(TILT))
 const PLAY_DISTANCE = 4.2
+// Height of the railroad card plus toolbar, in px.
+const CARD_CLEAR_PX = 210
 
 // Fraction of the screen width covered by the action panel (matches --panel-w in CSS).
 function panelFraction(width: number): number {
@@ -28,23 +22,52 @@ function panelFraction(width: number): number {
   return Math.min(0.5, panel / width)
 }
 
-function fitBoard(cam: PerspectiveCamera, width: number, height: number) {
+// Camera that shows a map-unit rectangle in the part of the screen the action panel leaves free.
+function fitRect(
+  cam: PerspectiveCamera,
+  width: number,
+  height: number,
+  rect: { x0: number; y0: number; x1: number; y1: number },
+  pad: number,
+  // Fraction of the screen height kept clear at the bottom (e.g. under the railroad card).
+  bottom = 0,
+) {
   const aspect = width / height
   const tanV = Math.tan((cam.fov * Math.PI) / 360)
   const tanH = tanV * aspect
   const f = 1 - panelFraction(width)
-  const boardW = (BOARD_MAX_X - BOARD_MIN_X) * S
-  const boardH = (BOARD_MAX_Y - BOARD_MIN_Y) * S
-  const d = Math.max(boardW / (2 * f * tanH), (boardH * Math.cos(TILT)) / (2 * tanV)) * 1.12
-  const [cx, cz] = boardCenter()
+  const w = (rect.x1 - rect.x0) * S
+  const h = (rect.y1 - rect.y0) * S
+  const v = 1 - bottom
+  const d = Math.max(w / (2 * f * tanH), (h * Math.cos(TILT)) / (2 * v * tanV)) * pad
+  const [cx, cz] = toWorld((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2)
   const shift = (1 - f) * d * tanH
-  const target = new Vector3(cx + shift, 0, cz)
+  const target = new Vector3(cx + shift, 0, cz + (bottom * d * tanV) / Math.cos(TILT))
   return { target, position: target.clone().addScaledVector(DIR, d), distance: d }
+}
+
+const BOARD_RECT = { x0: BOARD_MIN_X, y0: BOARD_MIN_Y, x1: BOARD_MAX_X, y1: BOARD_MAX_Y }
+
+function railroadRect(id: string) {
+  const r = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
+  for (const e of BOARD.edges) {
+    if (e.railroad !== id) continue
+    for (const n of [BOARD.nodes[e.a], BOARD.nodes[e.b]]) {
+      if (!n) continue
+      r.x0 = Math.min(r.x0, n.x)
+      r.y0 = Math.min(r.y0, n.y)
+      r.x1 = Math.max(r.x1, n.x)
+      r.y1 = Math.max(r.y1, n.y)
+    }
+  }
+  return Number.isFinite(r.x0) ? r : null
 }
 
 export function CameraRig() {
   const controls = useRef<ComponentRef<typeof MapControls>>(null)
   const focusSeq = useGame((s) => s.focusSeq)
+  const frameSeq = useGame((s) => s.frameSeq)
+  const getThree = useThree((s) => s.get)
   const size = useThree((s) => s.size)
   const goal = useRef<{ target: Vector3; distance: number | null } | null>(null)
   const fittedFor = useRef('')
@@ -56,7 +79,7 @@ export function CameraRig() {
     const t = c.target
     const sizeKey = `${size.width}x${size.height}`
     if (fittedFor.current !== sizeKey && camera instanceof PerspectiveCamera) {
-      const fit = fitBoard(camera, size.width, size.height)
+      const fit = fitRect(camera, size.width, size.height, BOARD_RECT, 1.12)
       t.copy(fit.target)
       camera.position.copy(fit.position)
       maxDistance.current = fit.distance * 1.15
@@ -102,6 +125,16 @@ export function CameraRig() {
     // Zoom in for the human's turns so the track is readable on small screens.
     goal.current = { target: new Vector3(x, 0, z), distance: p.isBot ? null : PLAY_DISTANCE }
   }, [focusSeq])
+
+  useEffect(() => {
+    const id = useGame.getState().selectedRailroad
+    const rect = id && frameSeq > 0 ? railroadRect(id) : null
+    const { camera, size: view } = getThree()
+    if (!rect || !(camera instanceof PerspectiveCamera)) return
+    const clear = Math.min(0.45, CARD_CLEAR_PX / view.height)
+    const fit = fitRect(camera, view.width, view.height, rect, 1.2, clear)
+    goal.current = { target: fit.target, distance: Math.min(fit.distance, maxDistance.current) }
+  }, [frameSeq, getThree])
 
   return (
     <MapControls

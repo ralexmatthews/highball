@@ -4,8 +4,9 @@ import { MAP_HEIGHT, MAP_WIDTH } from '../data/geo.ts'
 export const S = 0.01
 
 // Board extents in map units (map is 975×610, plus a border for the title and legend).
-export const BOARD_MIN_X = -30
-export const BOARD_MAX_X = MAP_WIDTH + 30
+// Side margins leave room for west-coast labels like "San Francisco–Oakland".
+export const BOARD_MIN_X = -48
+export const BOARD_MAX_X = MAP_WIDTH + 48
 export const BOARD_MIN_Y = -25
 export const BOARD_MAX_Y = MAP_HEIGHT + 85
 
@@ -13,12 +14,13 @@ export function toWorld(x: number, y: number): [number, number] {
   return [(x - MAP_WIDTH / 2) * S, (y - MAP_HEIGHT / 2) * S]
 }
 
-export function boardCenter(): [number, number] {
-  return toWorld((BOARD_MIN_X + BOARD_MAX_X) / 2, (BOARD_MIN_Y + BOARD_MAX_Y) / 2)
+export function toMap(wx: number, wz: number): [number, number] {
+  return [wx / S + MAP_WIDTH / 2, wz / S + MAP_HEIGHT / 2]
 }
 
 // Layer heights so flat board decals draw in order.
 export const LAYER = {
+  selection: 0.0005,
   ownership: 0.0008,
   track: 0.0012,
   milepost: 0.0016,

@@ -1,12 +1,32 @@
-import { useThree } from '@react-three/fiber'
+import { useThree, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
-import { CanvasTexture, SRGBColorSpace } from 'three'
+import { CanvasTexture, PerspectiveCamera, SRGBColorSpace } from 'three'
 import statesUrl from 'us-atlas/states-albers-10m.json?url'
+import { BOARD } from '../data/board.ts'
+import { useGame } from '../store/gameStore.ts'
 import { drawBaseMap, type StatesTopology } from './baseMap.ts'
-import { BOARD_MAX_X, BOARD_MAX_Y, BOARD_MIN_X, BOARD_MIN_Y, S, toWorld } from './coords.ts'
+import { BOARD_MAX_X, BOARD_MAX_Y, BOARD_MIN_X, BOARD_MIN_Y, S, toMap, toWorld } from './coords.ts'
+import { legendAt } from './legend.ts'
+import { TAP_SLOP } from './shared.ts'
+import { nearestRailroad } from './trackGeometry.ts'
+
+const PICK_PX = 10
+
+// Railroad under the pointer: a legend card, or the nearest track within a few screen pixels.
+function pickRailroad(ev: ThreeEvent<PointerEvent | MouseEvent>, viewH: number): string | null {
+  const [x, y] = toMap(ev.point.x, ev.point.z)
+  const card = legendAt(x, y)
+  if (card) return card
+  const cam = ev.camera
+  const fov = cam instanceof PerspectiveCamera ? cam.fov : 38
+  const worldPerPx = (2 * ev.distance * Math.tan((fov * Math.PI) / 360)) / viewH
+  return nearestRailroad(BOARD, x, y, Math.max(1.5, (PICK_PX * worldPerPx) / S))
+}
 
 export function BoardSurface() {
   const gl = useThree((s) => s.gl)
+  const viewH = useThree((s) => s.size.height)
+  const selectRailroad = useGame((s) => s.selectRailroad)
   const [texture, setTexture] = useState<CanvasTexture | null>(null)
 
   useEffect(() => {
@@ -34,13 +54,29 @@ export function BoardSurface() {
 
   return (
     <group>
-      {/* Board thickness */}
-      <mesh position={[cx, -0.03, cz]} receiveShadow>
-        <boxGeometry args={[w, 0.06, h]} />
+      {/* Board thickness; top sits just below the printed plane so the two don't z-fight. */}
+      <mesh position={[cx, -0.031, cz]} receiveShadow>
+        <boxGeometry args={[w, 0.058, h]} />
         <meshStandardMaterial color="#d9cba6" roughness={0.9} />
       </mesh>
       {/* The printed board is unlit; a shadow-only layer on top catches the pieces' shadows. */}
-      <mesh position={[cx, 0.0002, cz]} rotation-x={-Math.PI / 2}>
+      <mesh
+        position={[cx, 0.0002, cz]}
+        rotation-x={-Math.PI / 2}
+        onClick={(ev) => {
+          if (ev.delta > TAP_SLOP) return
+          const [x, y] = toMap(ev.point.x, ev.point.z)
+          const card = legendAt(x, y)
+          // Cards sit at the board's edge, so frame their line; track clicks are already in view.
+          if (card) selectRailroad(card, { frame: true })
+          else selectRailroad(pickRailroad(ev, viewH))
+        }}
+        onPointerMove={(ev) => {
+          if (ev.buttons !== 0) return
+          document.body.style.cursor = pickRailroad(ev, viewH) ? 'pointer' : ''
+        }}
+        onPointerOut={() => (document.body.style.cursor = '')}
+      >
         <planeGeometry args={[w, h]} />
         {texture ? (
           <meshBasicMaterial key="map" map={texture} />

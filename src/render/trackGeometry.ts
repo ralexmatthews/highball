@@ -92,3 +92,27 @@ export function buildTrackMarks(board: Board = BOARD): {
   }
   return { circles, rects }
 }
+
+// Railroad whose drawn track passes closest to a point, within maxDist map units.
+export function nearestRailroad(
+  board: Board,
+  x: number,
+  y: number,
+  maxDist: number,
+): string | null {
+  let best: string | null = null
+  let bestD = maxDist
+  for (const edge of board.edges) {
+    const [x1, y1, x2, y2] = edgeSegment(board, edge)
+    const dx = x2 - x1
+    const dy = y2 - y1
+    const len2 = dx * dx + dy * dy
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / len2))
+    const d = Math.hypot(x - (x1 + dx * t), y - (y1 + dy * t))
+    if (d < bestD) {
+      bestD = d
+      best = edge.railroad
+    }
+  }
+  return best
+}
