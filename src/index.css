@@ -31,7 +31,11 @@ body,
 }
 
 body {
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   background: var(--wood);
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
@@ -145,10 +149,14 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(12px, var(--safe-t)) max(12px, var(--safe-r)) max(12px, var(--safe-b))
-    max(12px, var(--safe-l));
+  padding: max(12px, var(--safe-t)) max(12px, var(--safe-r))
+    max(12px, var(--safe-b)) max(12px, var(--safe-l));
   background:
-    radial-gradient(ellipse at 50% 30%, rgba(255, 220, 160, 0.18), transparent 60%),
+    radial-gradient(
+      ellipse at 50% 30%,
+      rgba(255, 220, 160, 0.18),
+      transparent 60%
+    ),
     repeating-linear-gradient(90deg, #2c1c0f 0 6px, #2a1a0d 6px 13px);
   overflow: auto;
 }
@@ -164,7 +172,7 @@ button {
 }
 .menu-title {
   margin: 0;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(30px, 7vh, 46px);
   letter-spacing: 0.12em;
   color: var(--accent);
@@ -627,8 +635,8 @@ tr.clickable:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(10px, var(--safe-t)) max(10px, var(--safe-r)) max(10px, var(--safe-b))
-    max(10px, var(--safe-l));
+  padding: max(10px, var(--safe-t)) max(10px, var(--safe-r))
+    max(10px, var(--safe-b)) max(10px, var(--safe-l));
   background: rgba(0, 0, 0, 0.45);
   pointer-events: auto;
 }

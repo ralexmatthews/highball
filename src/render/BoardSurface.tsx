@@ -1,56 +1,76 @@
-import { useThree, type ThreeEvent } from '@react-three/fiber'
-import { useEffect, useState } from 'react'
-import { CanvasTexture, PerspectiveCamera, SRGBColorSpace } from 'three'
-import statesUrl from 'us-atlas/states-albers-10m.json?url'
-import { BOARD } from '../data/board.ts'
-import { useGame } from '../store/gameStore.ts'
-import { drawBaseMap, type StatesTopology } from './baseMap.ts'
-import { BOARD_MAX_X, BOARD_MAX_Y, BOARD_MIN_X, BOARD_MIN_Y, S, toMap, toWorld } from './coords.ts'
-import { legendAt } from './legend.ts'
-import { TAP_SLOP } from './shared.ts'
-import { nearestRailroad } from './trackGeometry.ts'
+import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { useEffect, useState } from "react";
+import { CanvasTexture, PerspectiveCamera, SRGBColorSpace } from "three";
+import statesUrl from "us-atlas/states-albers-10m.json?url";
+import { BOARD } from "../data/board.ts";
+import { useGame } from "../store/gameStore.ts";
+import { drawBaseMap, type StatesTopology } from "./baseMap.ts";
+import {
+  BOARD_MAX_X,
+  BOARD_MAX_Y,
+  BOARD_MIN_X,
+  BOARD_MIN_Y,
+  S,
+  toMap,
+  toWorld,
+} from "./coords.ts";
+import { legendAt } from "./legend.ts";
+import { TAP_SLOP } from "./shared.ts";
+import { nearestRailroad } from "./trackGeometry.ts";
 
-const PICK_PX = 10
+const PICK_PX = 10;
 
 // Railroad under the pointer: a legend card, or the nearest track within a few screen pixels.
-function pickRailroad(ev: ThreeEvent<PointerEvent | MouseEvent>, viewH: number): string | null {
-  const [x, y] = toMap(ev.point.x, ev.point.z)
-  const card = legendAt(x, y)
-  if (card) return card
-  const cam = ev.camera
-  const fov = cam instanceof PerspectiveCamera ? cam.fov : 38
-  const worldPerPx = (2 * ev.distance * Math.tan((fov * Math.PI) / 360)) / viewH
-  return nearestRailroad(BOARD, x, y, Math.max(1.5, (PICK_PX * worldPerPx) / S))
+function pickRailroad(
+  ev: ThreeEvent<PointerEvent | MouseEvent>,
+  viewH: number,
+): string | null {
+  const [x, y] = toMap(ev.point.x, ev.point.z);
+  const card = legendAt(x, y);
+  if (card) return card;
+  const cam = ev.camera;
+  const fov = cam instanceof PerspectiveCamera ? cam.fov : 38;
+  const worldPerPx =
+    (2 * ev.distance * Math.tan((fov * Math.PI) / 360)) / viewH;
+  return nearestRailroad(
+    BOARD,
+    x,
+    y,
+    Math.max(1.5, (PICK_PX * worldPerPx) / S),
+  );
 }
 
 export function BoardSurface() {
-  const gl = useThree((s) => s.gl)
-  const viewH = useThree((s) => s.size.height)
-  const selectRailroad = useGame((s) => s.selectRailroad)
-  const [texture, setTexture] = useState<CanvasTexture | null>(null)
+  const gl = useThree((s) => s.gl);
+  const viewH = useThree((s) => s.size.height);
+  const selectRailroad = useGame((s) => s.selectRailroad);
+  const [texture, setTexture] = useState<CanvasTexture | null>(null);
 
   useEffect(() => {
-    let cancelled = false
-    let tex: CanvasTexture | null = null
+    let cancelled = false;
+    let tex: CanvasTexture | null = null;
     void fetch(statesUrl)
       .then((r) => r.json() as Promise<StatesTopology>)
       .then((topo) => {
-        if (cancelled) return
-        const width = Math.min(4096, gl.capabilities.maxTextureSize)
-        tex = new CanvasTexture(drawBaseMap(topo, width))
-        tex.colorSpace = SRGBColorSpace
-        tex.anisotropy = gl.capabilities.getMaxAnisotropy()
-        setTexture(tex)
-      })
+        if (cancelled) return;
+        const width = Math.min(4096, gl.capabilities.maxTextureSize);
+        tex = new CanvasTexture(drawBaseMap(topo, width));
+        tex.colorSpace = SRGBColorSpace;
+        tex.anisotropy = gl.capabilities.getMaxAnisotropy();
+        setTexture(tex);
+      });
     return () => {
-      cancelled = true
-      tex?.dispose()
-    }
-  }, [gl])
+      cancelled = true;
+      tex?.dispose();
+    };
+  }, [gl]);
 
-  const w = (BOARD_MAX_X - BOARD_MIN_X) * S
-  const h = (BOARD_MAX_Y - BOARD_MIN_Y) * S
-  const [cx, cz] = toWorld((BOARD_MIN_X + BOARD_MAX_X) / 2, (BOARD_MIN_Y + BOARD_MAX_Y) / 2)
+  const w = (BOARD_MAX_X - BOARD_MIN_X) * S;
+  const h = (BOARD_MAX_Y - BOARD_MIN_Y) * S;
+  const [cx, cz] = toWorld(
+    (BOARD_MIN_X + BOARD_MAX_X) / 2,
+    (BOARD_MIN_Y + BOARD_MAX_Y) / 2,
+  );
 
   return (
     <group>
@@ -64,18 +84,18 @@ export function BoardSurface() {
         position={[cx, 0.0002, cz]}
         rotation-x={-Math.PI / 2}
         onClick={(ev) => {
-          if (ev.delta > TAP_SLOP) return
-          const [x, y] = toMap(ev.point.x, ev.point.z)
-          const card = legendAt(x, y)
+          if (ev.delta > TAP_SLOP) return;
+          const [x, y] = toMap(ev.point.x, ev.point.z);
+          const card = legendAt(x, y);
           // Cards sit at the board's edge, so frame their line; track clicks are already in view.
-          if (card) selectRailroad(card, { frame: true })
-          else selectRailroad(pickRailroad(ev, viewH))
+          if (card) selectRailroad(card, { frame: true });
+          else selectRailroad(pickRailroad(ev, viewH));
         }}
         onPointerMove={(ev) => {
-          if (ev.buttons !== 0) return
-          document.body.style.cursor = pickRailroad(ev, viewH) ? 'pointer' : ''
+          if (ev.buttons !== 0) return;
+          document.body.style.cursor = pickRailroad(ev, viewH) ? "pointer" : "";
         }}
-        onPointerOut={() => (document.body.style.cursor = '')}
+        onPointerOut={() => (document.body.style.cursor = "")}
       >
         <planeGeometry args={[w, h]} />
         {texture ? (
@@ -84,10 +104,15 @@ export function BoardSurface() {
           <meshBasicMaterial key="plain" color="#efe6cf" />
         )}
       </mesh>
-      <mesh position={[cx, 0.0026, cz]} rotation-x={-Math.PI / 2} receiveShadow renderOrder={6}>
+      <mesh
+        position={[cx, 0.0026, cz]}
+        rotation-x={-Math.PI / 2}
+        receiveShadow
+        renderOrder={6}
+      >
         <planeGeometry args={[w, h]} />
         <shadowMaterial transparent opacity={0.28} depthWrite={false} />
       </mesh>
     </group>
-  )
+  );
 }

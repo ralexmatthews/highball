@@ -1,30 +1,32 @@
-import { useEffect, useRef, useState } from 'react'
-import { BOARD, getRailroad } from '../data/board.ts'
-import { getCity } from '../data/cities.ts'
+import { useEffect, useRef, useState } from "react";
+import { BOARD, getRailroad } from "../data/board.ts";
+import { getCity } from "../data/cities.ts";
 import {
   fullRate,
   ownedRailroads,
   targetCity,
   type GameState,
   type LogEntry,
-} from '../engine/index.ts'
-import { PLAYER_HEX } from '../render/colors.ts'
-import { useGame } from '../store/gameStore.ts'
-import { ActionPanel } from './ActionPanel.tsx'
-import { money, shortMoney } from './format.ts'
-import { TokenIcon } from './TokenIcon.tsx'
+} from "../engine/index.ts";
+import { PLAYER_HEX } from "../render/colors.ts";
+import { useGame } from "../store/gameStore.ts";
+import { ActionPanel } from "./ActionPanel.tsx";
+import { money, shortMoney } from "./format.ts";
+import { TokenIcon } from "./TokenIcon.tsx";
 
 function PlayerStrip({ game }: { game: GameState }) {
-  const setSheet = useGame((s) => s.setSheet)
+  const setSheet = useGame((s) => s.setSheet);
   return (
     <div className="strip">
       {game.players.map((p, i) => (
         <button
           key={p.id}
           type="button"
-          className={`chip ${i === game.current ? 'active' : ''} ${p.out ? 'out' : ''}`}
-          style={{ borderColor: i === game.current ? PLAYER_HEX[p.color] : undefined }}
-          onClick={() => setSheet('players')}
+          className={`chip ${i === game.current ? "active" : ""} ${p.out ? "out" : ""}`}
+          style={{
+            borderColor: i === game.current ? PLAYER_HEX[p.color] : undefined,
+          }}
+          onClick={() => setSheet("players")}
         >
           <TokenIcon color={PLAYER_HEX[p.color]} train={p.train} />
           <span className="chip-text">
@@ -33,45 +35,58 @@ function PlayerStrip({ game }: { game: GameState }) {
               {p.declared && <span className="badge tiny">HOME</span>}
             </span>
             <span className="chip-cash">
-              {p.out ? 'out' : shortMoney(p.cash)} · {ownedRailroads(game, p.id).length} RR
+              {p.out ? "out" : shortMoney(p.cash)} ·{" "}
+              {ownedRailroads(game, p.id).length} RR
             </span>
           </span>
         </button>
       ))}
     </div>
-  )
+  );
 }
 
-function Sheet({ title, children }: { title: string; children: React.ReactNode }) {
-  const setSheet = useGame((s) => s.setSheet)
+function Sheet({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  const setSheet = useGame((s) => s.setSheet);
   return (
     <div className="sheet-backdrop" onClick={() => setSheet(null)}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2>{title}</h2>
-          <button type="button" className="btn small" onClick={() => setSheet(null)}>
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => setSheet(null)}
+          >
             Close
           </button>
         </div>
         <div className="sheet-body">{children}</div>
       </div>
     </div>
-  )
+  );
 }
 
 function RailroadCard({ game, id }: { game: GameState; id: string }) {
-  const select = useGame((s) => s.selectRailroad)
+  const select = useGame((s) => s.selectRailroad);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && select(null)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [select])
-  const r = BOARD.railroadById[id]
-  if (!r) return null
-  const owner = game.players.find((p) => p.id === game.owners[id])
-  const me = game.players.find((p) => !p.isBot)
-  const fee = me ? fullRate(game, me.id, id) : null
-  const payee = fee?.payee ? game.players.find((p) => p.id === fee.payee) : null
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && select(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [select]);
+  const r = BOARD.railroadById[id];
+  if (!r) return null;
+  const owner = game.players.find((p) => p.id === game.owners[id]);
+  const me = game.players.find((p) => !p.isBot);
+  const fee = me ? fullRate(game, me.id, id) : null;
+  const payee = fee?.payee
+    ? game.players.find((p) => p.id === fee.payee)
+    : null;
   return (
     <div className="road-card" role="dialog" aria-label={r.name}>
       <div className="road-card-head" style={{ borderColor: r.color }}>
@@ -80,7 +95,11 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
           <b>{r.name}</b>
           <span className="road-card-code">{r.code}</span>
         </span>
-        <button type="button" className="btn small ghost" onClick={() => select(null)}>
+        <button
+          type="button"
+          className="btn small ghost"
+          onClick={() => select(null)}
+        >
           ✕
         </button>
       </div>
@@ -89,10 +108,10 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
         <dd>
           {owner ? (
             <span style={{ color: PLAYER_HEX[owner.color], fontWeight: 700 }}>
-              {owner.isBot ? owner.name : 'You'}
+              {owner.isBot ? owner.name : "You"}
             </span>
           ) : (
-            'Bank (for sale)'
+            "Bank (for sale)"
           )}
         </dd>
         <dt>Price</dt>
@@ -102,23 +121,25 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
             <dt>Your fee</dt>
             <dd>
               {fee.payee === null
-                ? 'Free (yours)'
-                : `${money(fee.rate)} per turn to ${payee ? payee.name : 'the bank'}`}
+                ? "Free (yours)"
+                : `${money(fee.rate)} per turn to ${payee ? payee.name : "the bank"}`}
             </dd>
           </>
         )}
         <dt>Length</dt>
         <dd>{r.dots} spaces</dd>
       </dl>
-      <div className="road-card-cities">{r.cities.map((c) => getCity(c).name).join(' · ')}</div>
+      <div className="road-card-cities">
+        {r.cities.map((c) => getCity(c).name).join(" · ")}
+      </div>
     </div>
-  )
+  );
 }
 
 function RailroadsSheet({ game }: { game: GameState }) {
-  const select = useGame((s) => s.selectRailroad)
-  const setSheet = useGame((s) => s.setSheet)
-  const roads = [...BOARD.railroads].sort((a, b) => b.price - a.price)
+  const select = useGame((s) => s.selectRailroad);
+  const setSheet = useGame((s) => s.setSheet);
+  const roads = [...BOARD.railroads].sort((a, b) => b.price - a.price);
   return (
     <Sheet title="Railroads">
       <table className="table">
@@ -132,37 +153,43 @@ function RailroadsSheet({ game }: { game: GameState }) {
         </thead>
         <tbody>
           {roads.map((r) => {
-            const owner = game.players.find((p) => p.id === game.owners[r.id])
+            const owner = game.players.find((p) => p.id === game.owners[r.id]);
             return (
               <tr
                 key={r.id}
                 className="clickable"
                 onClick={() => {
-                  select(r.id, { frame: true })
-                  setSheet(null)
+                  select(r.id, { frame: true });
+                  setSheet(null);
                 }}
               >
                 <td>
-                  <span className="road-chip" style={{ background: r.color }} /> {r.code}
+                  <span className="road-chip" style={{ background: r.color }} />{" "}
+                  {r.code}
                 </td>
                 <td>{r.name}</td>
                 <td>{money(r.price)}</td>
                 <td>
                   {owner ? (
-                    <span style={{ color: PLAYER_HEX[owner.color], fontWeight: 700 }}>
+                    <span
+                      style={{
+                        color: PLAYER_HEX[owner.color],
+                        fontWeight: 700,
+                      }}
+                    >
                       {owner.name}
                     </span>
                   ) : (
-                    'Bank'
+                    "Bank"
                   )}
                 </td>
               </tr>
-            )
+            );
           })}
         </tbody>
       </table>
     </Sheet>
-  )
+  );
 }
 
 function PlayersSheet({ game }: { game: GameState }) {
@@ -170,81 +197,95 @@ function PlayersSheet({ game }: { game: GameState }) {
     <Sheet title="Players">
       <div className="players">
         {game.players.map((p) => {
-          const dest = targetCity(p)
+          const dest = targetCity(p);
           return (
-            <div key={p.id} className="player-card" style={{ borderColor: PLAYER_HEX[p.color] }}>
+            <div
+              key={p.id}
+              className="player-card"
+              style={{ borderColor: PLAYER_HEX[p.color] }}
+            >
               <div className="pc-head">
                 <TokenIcon color={PLAYER_HEX[p.color]} train={p.train} />
                 <b>{p.name}</b>
-                <span>{p.out ? 'Out' : money(p.cash)}</span>
+                <span>{p.out ? "Out" : money(p.cash)}</span>
               </div>
               <div className="pc-line">
-                Home: {p.home ? getCity(p.home).name : '—'} · Train:{' '}
-                {p.train === 'superchief'
-                  ? 'Super Chief'
-                  : p.train === 'express'
-                    ? 'Express'
-                    : 'Freight'}
+                Home: {p.home ? getCity(p.home).name : "—"} · Train:{" "}
+                {p.train === "superchief"
+                  ? "Super Chief"
+                  : p.train === "express"
+                    ? "Express"
+                    : "Freight"}
               </div>
               <div className="pc-line">
-                {p.declared ? 'Declared for home' : `Going to: ${dest ? getCity(dest).name : '—'}`}
+                {p.declared
+                  ? "Declared for home"
+                  : `Going to: ${dest ? getCity(dest).name : "—"}`}
               </div>
               <div className="pc-roads">
                 {ownedRailroads(game, p.id).map((rid) => {
-                  const r = getRailroad(rid)
+                  const r = getRailroad(rid);
                   return (
                     <span key={rid} className="pill" title={r.name}>
-                      <span className="road-chip" style={{ background: r.color }} />
+                      <span
+                        className="road-chip"
+                        style={{ background: r.color }}
+                      />
                       {r.code}
                     </span>
-                  )
+                  );
                 })}
               </div>
             </div>
-          )
+          );
         })}
       </div>
     </Sheet>
-  )
+  );
 }
 
 function LogSheet({ game }: { game: GameState }) {
-  const entries = [...game.log].reverse()
+  const entries = [...game.log].reverse();
   return (
     <Sheet title="Game log">
       <ol className="log">
         {entries.map((e) => {
-          const p = game.players.find((x) => x.id === e.player)
+          const p = game.players.find((x) => x.id === e.player);
           return (
             <li key={e.seq} className={`log-${e.kind}`}>
-              {p && <span className="dot" style={{ background: PLAYER_HEX[p.color] }} />}
+              {p && (
+                <span
+                  className="dot"
+                  style={{ background: PLAYER_HEX[p.color] }}
+                />
+              )}
               {e.text}
             </li>
-          )
+          );
         })}
       </ol>
     </Sheet>
-  )
+  );
 }
 
 function MenuSheet() {
-  const quit = useGame((s) => s.quitToMenu)
-  const prefs = useGame((s) => s.prefs)
-  const setPrefs = useGame((s) => s.setPrefs)
+  const quit = useGame((s) => s.quitToMenu);
+  const prefs = useGame((s) => s.prefs);
+  const setPrefs = useGame((s) => s.setPrefs);
   return (
     <Sheet title="Menu">
       <div className="menu-sheet">
         <div className="field">
           <span>Bot speed</span>
           <div className="seg">
-            {(['normal', 'fast'] as const).map((sp) => (
+            {(["normal", "fast"] as const).map((sp) => (
               <button
                 key={sp}
                 type="button"
-                className={prefs.speed === sp ? 'on' : ''}
+                className={prefs.speed === sp ? "on" : ""}
                 onClick={() => setPrefs({ speed: sp })}
               >
-                {sp === 'normal' ? 'Normal' : 'Fast'}
+                {sp === "normal" ? "Normal" : "Fast"}
               </button>
             ))}
           </div>
@@ -257,49 +298,71 @@ function MenuSheet() {
         </button>
       </div>
     </Sheet>
-  )
+  );
 }
 
-const TOAST_KINDS = new Set(['payout', 'fee', 'buy', 'sell', 'declare', 'rover', 'win', 'out'])
+const TOAST_KINDS = new Set([
+  "payout",
+  "fee",
+  "buy",
+  "sell",
+  "declare",
+  "rover",
+  "win",
+  "out",
+]);
 
 function Toasts({ game }: { game: GameState }) {
-  const [shown, setShown] = useState<LogEntry[]>([])
-  const lastSeq = useRef(game.logSeq)
+  const [shown, setShown] = useState<LogEntry[]>([]);
+  const lastSeq = useRef(game.logSeq);
 
   useEffect(() => {
-    const fresh = game.log.filter((e) => e.seq > lastSeq.current && TOAST_KINDS.has(e.kind))
-    lastSeq.current = game.logSeq
-    if (fresh.length === 0) return
-    setShown((s) => [...s, ...fresh].slice(-3))
+    const fresh = game.log.filter(
+      (e) => e.seq > lastSeq.current && TOAST_KINDS.has(e.kind),
+    );
+    lastSeq.current = game.logSeq;
+    if (fresh.length === 0) return;
+    setShown((s) => [...s, ...fresh].slice(-3));
     const t = setTimeout(() => {
-      setShown((s) => s.filter((e) => !fresh.includes(e)))
-    }, 3500)
-    return () => clearTimeout(t)
-  }, [game.log, game.logSeq])
+      setShown((s) => s.filter((e) => !fresh.includes(e)));
+    }, 3500);
+    return () => clearTimeout(t);
+  }, [game.log, game.logSeq]);
 
   return (
     <div className="toasts" aria-live="polite">
       {shown.map((e) => {
-        const p = game.players.find((x) => x.id === e.player)
+        const p = game.players.find((x) => x.id === e.player);
         return (
           <div key={e.seq} className={`toast toast-${e.kind}`}>
-            {p && <span className="dot" style={{ background: PLAYER_HEX[p.color] }} />}
+            {p && (
+              <span
+                className="dot"
+                style={{ background: PLAYER_HEX[p.color] }}
+              />
+            )}
             {e.text}
           </div>
-        )
+        );
       })}
     </div>
-  )
+  );
 }
 
 function GameOver({ game }: { game: GameState }) {
-  const quit = useGame((s) => s.quitToMenu)
-  const winner = game.players.find((p) => p.id === game.winner)
-  const last = [...game.log].reverse().find((e) => e.kind === 'win')
+  const quit = useGame((s) => s.quitToMenu);
+  const winner = game.players.find((p) => p.id === game.winner);
+  const last = [...game.log].reverse().find((e) => e.kind === "win");
   return (
     <div className="sheet-backdrop">
       <div className="sheet gameover">
-        <h2>{winner ? (winner.isBot ? `${winner.name} wins` : 'You win!') : 'Game over'}</h2>
+        <h2>
+          {winner
+            ? winner.isBot
+              ? `${winner.name} wins`
+              : "You win!"
+            : "Game over"}
+        </h2>
         {winner && !winner.isBot ? (
           <p>You made it home with {money(winner.cash)}. Highball!</p>
         ) : (
@@ -312,12 +375,18 @@ function GameOver({ game }: { game: GameState }) {
               .map((p) => (
                 <tr key={p.id}>
                   <td>
-                    <span className="dot" style={{ background: PLAYER_HEX[p.color] }} /> {p.name}
+                    <span
+                      className="dot"
+                      style={{ background: PLAYER_HEX[p.color] }}
+                    />{" "}
+                    {p.name}
                   </td>
-                  <td>{p.out ? 'Out' : money(p.cash)}</td>
+                  <td>{p.out ? "Out" : money(p.cash)}</td>
                   <td>
-                    {ownedRailroads(game, p.id).length}{' '}
-                    {ownedRailroads(game, p.id).length === 1 ? 'railroad' : 'railroads'}
+                    {ownedRailroads(game, p.id).length}{" "}
+                    {ownedRailroads(game, p.id).length === 1
+                      ? "railroad"
+                      : "railroads"}
                   </td>
                 </tr>
               ))}
@@ -328,51 +397,65 @@ function GameOver({ game }: { game: GameState }) {
         </button>
       </div>
     </div>
-  )
+  );
 }
 
 function ErrorToast() {
-  const error = useGame((s) => s.error)
-  const clear = useGame((s) => s.clearError)
+  const error = useGame((s) => s.error);
+  const clear = useGame((s) => s.clearError);
   useEffect(() => {
-    if (!error) return
-    const t = setTimeout(clear, 2500)
-    return () => clearTimeout(t)
-  }, [error, clear])
-  if (!error) return null
-  return <div className="error-toast">{error}</div>
+    if (!error) return;
+    const t = setTimeout(clear, 2500);
+    return () => clearTimeout(t);
+  }, [error, clear]);
+  if (!error) return null;
+  return <div className="error-toast">{error}</div>;
 }
 
 export function Hud() {
-  const game = useGame((s) => s.game)
-  const sheet = useGame((s) => s.sheet)
-  const setSheet = useGame((s) => s.setSheet)
-  const showOwnership = useGame((s) => s.showOwnership)
-  const toggleOwnership = useGame((s) => s.toggleOwnership)
-  const requestFocus = useGame((s) => s.requestFocus)
-  const selectedRailroad = useGame((s) => s.selectedRailroad)
-  if (!game) return null
+  const game = useGame((s) => s.game);
+  const sheet = useGame((s) => s.sheet);
+  const setSheet = useGame((s) => s.setSheet);
+  const showOwnership = useGame((s) => s.showOwnership);
+  const toggleOwnership = useGame((s) => s.toggleOwnership);
+  const requestFocus = useGame((s) => s.requestFocus);
+  const selectedRailroad = useGame((s) => s.selectedRailroad);
+  if (!game) return null;
   return (
     <div className="hud">
       <PlayerStrip game={game} />
       <div className="tools">
-        <button type="button" className="tool" onClick={() => setSheet('menu')} aria-label="Menu">
+        <button
+          type="button"
+          className="tool"
+          onClick={() => setSheet("menu")}
+          aria-label="Menu"
+        >
           ☰
         </button>
-        <button type="button" className="tool" onClick={() => setSheet('railroads')}>
+        <button
+          type="button"
+          className="tool"
+          onClick={() => setSheet("railroads")}
+        >
           Lines
         </button>
         <button
           type="button"
-          className={`tool ${showOwnership ? 'on' : ''}`}
+          className={`tool ${showOwnership ? "on" : ""}`}
           onClick={toggleOwnership}
         >
           Owners
         </button>
-        <button type="button" className="tool" onClick={() => setSheet('log')}>
+        <button type="button" className="tool" onClick={() => setSheet("log")}>
           Log
         </button>
-        <button type="button" className="tool" onClick={requestFocus} aria-label="Find train">
+        <button
+          type="button"
+          className="tool"
+          onClick={requestFocus}
+          aria-label="Find train"
+        >
           ◎
         </button>
       </div>
@@ -380,11 +463,11 @@ export function Hud() {
       {selectedRailroad && <RailroadCard game={game} id={selectedRailroad} />}
       <Toasts game={game} />
       <ErrorToast />
-      {sheet === 'railroads' && <RailroadsSheet game={game} />}
-      {sheet === 'players' && <PlayersSheet game={game} />}
-      {sheet === 'log' && <LogSheet game={game} />}
-      {sheet === 'menu' && <MenuSheet />}
-      {game.phase.kind === 'gameOver' && <GameOver game={game} />}
+      {sheet === "railroads" && <RailroadsSheet game={game} />}
+      {sheet === "players" && <PlayersSheet game={game} />}
+      {sheet === "log" && <LogSheet game={game} />}
+      {sheet === "menu" && <MenuSheet />}
+      {game.phase.kind === "gameOver" && <GameOver game={game} />}
     </div>
-  )
+  );
 }

@@ -1,20 +1,25 @@
-import { useState } from 'react'
-import { DECLARE_OPTIONS, MAX_PLAYERS, PLAYER_COLORS, type PlayerColor } from '../engine/index.ts'
-import { PLAYER_HEX, PLAYER_LABEL } from '../render/colors.ts'
-import { loadSave, useGame } from '../store/gameStore.ts'
-import { money } from './format.ts'
-import { TokenIcon } from './TokenIcon.tsx'
+import { useState } from "react";
+import {
+  DECLARE_OPTIONS,
+  MAX_PLAYERS,
+  PLAYER_COLORS,
+  type PlayerColor,
+} from "../engine/index.ts";
+import { PLAYER_HEX, PLAYER_LABEL } from "../render/colors.ts";
+import { loadSave, useGame } from "../store/gameStore.ts";
+import { money } from "./format.ts";
+import { TokenIcon } from "./TokenIcon.tsx";
 
 export function Menu() {
-  const prefs = useGame((s) => s.prefs)
-  const newGame = useGame((s) => s.newGame)
-  const continueGame = useGame((s) => s.continueGame)
-  const setPrefs = useGame((s) => s.setPrefs)
-  const [name, setName] = useState(prefs.name)
-  const [color, setColor] = useState<PlayerColor>(prefs.color)
-  const [opponents, setOpponents] = useState(prefs.opponents)
-  const [declareAmount, setDeclareAmount] = useState(prefs.declareAmount)
-  const [hasSave] = useState(() => loadSave() !== null)
+  const prefs = useGame((s) => s.prefs);
+  const newGame = useGame((s) => s.newGame);
+  const continueGame = useGame((s) => s.continueGame);
+  const setPrefs = useGame((s) => s.setPrefs);
+  const [name, setName] = useState(prefs.name);
+  const [color, setColor] = useState<PlayerColor>(prefs.color);
+  const [opponents, setOpponents] = useState(prefs.opponents);
+  const [declareAmount, setDeclareAmount] = useState(prefs.declareAmount);
+  const [hasSave] = useState(() => loadSave() !== null);
 
   return (
     <div className="menu">
@@ -25,7 +30,11 @@ export function Menu() {
         <div className="menu-grid">
           <label className="field">
             <span>Your name</span>
-            <input value={name} maxLength={14} onChange={(e) => setName(e.target.value)} />
+            <input
+              value={name}
+              maxLength={14}
+              onChange={(e) => setName(e.target.value)}
+            />
           </label>
 
           <div className="field">
@@ -38,7 +47,7 @@ export function Menu() {
                   role="radio"
                   aria-checked={c === color}
                   aria-label={PLAYER_LABEL[c]}
-                  className={`swatch ${c === color ? 'on' : ''}`}
+                  className={`swatch ${c === color ? "on" : ""}`}
                   onClick={() => setColor(c)}
                 >
                   <TokenIcon color={PLAYER_HEX[c]} />
@@ -50,16 +59,18 @@ export function Menu() {
           <div className="field">
             <span>Opponents</span>
             <div className="seg">
-              {Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => i + 1).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={n === opponents ? 'on' : ''}
-                  onClick={() => setOpponents(n)}
-                >
-                  {n}
-                </button>
-              ))}
+              {Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => i + 1).map(
+                (n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={n === opponents ? "on" : ""}
+                    onClick={() => setOpponents(n)}
+                  >
+                    {n}
+                  </button>
+                ),
+              )}
             </div>
           </div>
 
@@ -70,7 +81,7 @@ export function Menu() {
                 <button
                   key={amt}
                   type="button"
-                  className={amt === declareAmount ? 'on' : ''}
+                  className={amt === declareAmount ? "on" : ""}
                   onClick={() => setDeclareAmount(amt)}
                 >
                   {money(amt)}
@@ -82,14 +93,14 @@ export function Menu() {
           <div className="field">
             <span>Bot speed</span>
             <div className="seg">
-              {(['normal', 'fast'] as const).map((sp) => (
+              {(["normal", "fast"] as const).map((sp) => (
                 <button
                   key={sp}
                   type="button"
-                  className={prefs.speed === sp ? 'on' : ''}
+                  className={prefs.speed === sp ? "on" : ""}
                   onClick={() => setPrefs({ speed: sp })}
                 >
-                  {sp === 'normal' ? 'Normal' : 'Fast'}
+                  {sp === "normal" ? "Normal" : "Fast"}
                 </button>
               ))}
             </div>
@@ -105,12 +116,19 @@ export function Menu() {
           <button
             type="button"
             className="btn primary"
-            onClick={() => newGame({ name: name.trim() || 'You', color, opponents, declareAmount })}
+            onClick={() =>
+              newGame({
+                name: name.trim() || "You",
+                color,
+                opponents,
+                declareAmount,
+              })
+            }
           >
             Start game
           </button>
         </div>
       </div>
     </div>
-  )
+  );
 }

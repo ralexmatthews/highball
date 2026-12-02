@@ -1,72 +1,66 @@
-export const REGION_IDS = [
-  'northeast',
-  'southeast',
-  'greatlakes',
-  'gulf',
-  'heartland',
-  'mountain',
-  'pacific',
-] as const
+export const REGIONS = {
+  "North East": {
+    name: "North East" as const,
+    // NH, VT, RI, CT, NJ, DE have no cities; kept here geographically
+    states: [
+      "ME",
+      "NH",
+      "VT",
+      "MA",
+      "RI",
+      "CT",
+      "NY",
+      "NJ",
+      "PA",
+      "DE",
+      "MD",
+      "DC",
+    ],
+    fill: "#f4b6c2",
+  },
+  "South East": {
+    name: "South East" as const,
+    // TN and AL are split with South Central (see notes); WV has no cities
+    states: ["VA", "WV", "NC", "SC", "GA", "FL", "TN", "AL"],
+    fill: "#bfe0a8",
+  },
+  "North Central": {
+    name: "North Central" as const,
+    states: ["OH", "MI", "IN", "IL", "WI"],
+    fill: "#cbbbe9",
+  },
+  "South Central": {
+    name: "South Central" as const,
+    // MS has no cities; kept here geographically
+    states: ["TX", "LA", "MS", "AR", "KY"],
+    fill: "#f6d29a",
+  },
+  Plains: {
+    name: "Plains" as const,
+    // MO is split with North Central (see notes); KS has no cities
+    states: ["ND", "NE", "KS", "IA", "MO", "MN", "OK", "CO"],
+    fill: "#b9bde9",
+  },
+  "North West": {
+    name: "North West" as const,
+    states: ["WA", "OR", "ID", "MT", "WY", "UT", "SD"],
+    fill: "#f4e78c",
+  },
+  "South West": {
+    name: "South West" as const,
+    states: ["CA", "NV", "AZ", "NM"],
+    fill: "#f5bf8a",
+  },
+} satisfies Record<string, { name: string; states: string[]; fill: string }>;
 
-export type RegionId = (typeof REGION_IDS)[number]
+export type RegionId = keyof typeof REGIONS;
+export type Region = (typeof REGIONS)[RegionId];
 
-export interface Region {
-  id: RegionId
-  name: string
-  // Postal codes of the states in the region.
-  states: readonly string[]
-  // Board fill color.
-  fill: string
-}
-
-export const REGIONS: Record<RegionId, Region> = {
-  northeast: {
-    id: 'northeast',
-    name: 'Northeast',
-    states: ['ME', 'NH', 'VT', 'MA', 'RI', 'CT', 'NY', 'NJ', 'PA', 'DE', 'MD', 'DC'],
-    fill: '#f4b6c2',
-  },
-  southeast: {
-    id: 'southeast',
-    name: 'Southeast',
-    states: ['VA', 'WV', 'NC', 'SC', 'GA', 'FL', 'KY', 'TN', 'AL'],
-    fill: '#bfe0a8',
-  },
-  greatlakes: {
-    id: 'greatlakes',
-    name: 'Great Lakes',
-    states: ['OH', 'MI', 'IN', 'IL', 'WI', 'MN'],
-    fill: '#cbbbe9',
-  },
-  gulf: {
-    id: 'gulf',
-    name: 'Gulf',
-    states: ['TX', 'LA', 'MS', 'AR', 'OK'],
-    fill: '#f6d29a',
-  },
-  heartland: {
-    id: 'heartland',
-    name: 'Heartland',
-    states: ['ND', 'SD', 'NE', 'KS', 'IA', 'MO'],
-    fill: '#b9bde9',
-  },
-  mountain: {
-    id: 'mountain',
-    name: 'Mountain',
-    states: ['MT', 'WY', 'CO', 'UT', 'NM', 'AZ', 'ID', 'NV'],
-    fill: '#f4e78c',
-  },
-  pacific: {
-    id: 'pacific',
-    name: 'Pacific',
-    states: ['WA', 'OR', 'CA'],
-    fill: '#f5bf8a',
-  },
-}
+export const REGION_IDS = Object.keys(REGIONS) as RegionId[];
 
 export function regionOfState(postal: string): RegionId | null {
   for (const id of REGION_IDS) {
-    if (REGIONS[id].states.includes(postal)) return id
+    if (REGIONS[id].states.includes(postal)) return id;
   }
-  return null
+  return null;
 }

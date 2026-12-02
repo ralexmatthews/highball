@@ -1,14 +1,27 @@
-import { actor, apply, createGame, type GameState, type PlayerColor } from '../engine/index.ts'
-import { chooseAction } from './policy.ts'
+import {
+  actor,
+  apply,
+  createGame,
+  type GameState,
+  type PlayerColor,
+} from "../engine/index.ts";
+import { chooseAction } from "./policy.ts";
 
 export interface SimResult {
-  state: GameState
-  actions: number
-  turns: number
-  winner: string | null
+  state: GameState;
+  actions: number;
+  turns: number;
+  winner: string | null;
 }
 
-const COLORS: PlayerColor[] = ['red', 'blue', 'green', 'yellow', 'black', 'white']
+const COLORS: PlayerColor[] = [
+  "red",
+  "blue",
+  "green",
+  "yellow",
+  "black",
+  "white",
+];
 
 export function simulate(
   seed: number,
@@ -21,23 +34,23 @@ export function simulate(
     declareAmount,
     players: Array.from({ length: players }, (_, i) => ({
       name: `Bot ${i + 1}`,
-      color: COLORS[i] ?? 'red',
+      color: COLORS[i] ?? "red",
       isBot: true,
     })),
-  })
-  let actions = 0
-  while (state.phase.kind !== 'gameOver' && actions < maxActions) {
-    const who = actor(state)
-    if (who === null) break
-    const action = chooseAction(state, who)
-    const r = apply(state, action)
+  });
+  let actions = 0;
+  while (state.phase.kind !== "gameOver" && actions < maxActions) {
+    const who = actor(state);
+    if (who === null) break;
+    const action = chooseAction(state, who);
+    const r = apply(state, action);
     if (r.error !== undefined) {
       throw new Error(
         `Bot ${who} made an illegal ${action.type} in ${state.phase.kind}: ${r.error}`,
-      )
+      );
     }
-    state = r.state
-    actions++
+    state = r.state;
+    actions++;
   }
-  return { state, actions, turns: state.turnNumber, winner: state.winner }
+  return { state, actions, turns: state.turnNumber, winner: state.winner };
 }

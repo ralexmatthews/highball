@@ -18,7 +18,7 @@ Single-player (human vs bots) dice-driven railroad board game. Vite + React 19 +
 - `src/render/` and `src/ui/` read from the zustand store and dispatch actions. No game logic there. If a component computes a rule (fees, legality, payouts), move that into the engine.
 - In the render loop, don't set React state per frame. Use refs and `useFrame` for animation, and instancing for many repeated meshes (mileposts, ties).
 - Gameplay numbers belong in `src/engine/constants.ts`, not inline.
-- Map data in `src/data/` is authored as railroad waypoint routes. Mileposts, payouts, and destination tables are derived from it by code, never hand-typed.
+- Map data in `src/data/` is authored as railroad waypoint routes. Mileposts and payouts are derived from it by code, never hand-typed. The destination tables in `tables.ts` are the exception: they're transcribed from the board's charts.
 
 ## Originality
 
@@ -32,7 +32,7 @@ This game is meant to be a 1-to-1 faithful implementation of the Rail Baron/Boxc
 
 ## Style
 
-- Formatting is owned by oxfmt (single quotes, no semicolons, width 100). Don't hand-format.
+- Formatting is owned by Prettier (single quotes, no semicolons, width 100). Don't hand-format.
 - Named exports. Import with explicit `.ts`/`.tsx` extensions.
 - Strict TS with `noUncheckedIndexedAccess`: handle `undefined` from indexing instead of reaching for `!`, except in tests.
 - Comments are brief and only where they add something.

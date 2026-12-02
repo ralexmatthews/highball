@@ -1,16 +1,15 @@
 import {
   BOARD,
   cityAt,
-  dotsBetween,
   getEdge,
   getRailroad,
   nodeOfCity,
   otherEnd,
   type EdgeId,
   type NodeId,
-} from '../data/board.ts'
-import { getCity } from '../data/cities.ts'
-import type { RegionId } from '../data/regions.ts'
+} from "../data/board.ts";
+import { getCity, type City } from "../data/cities.ts";
+import type { RegionId } from "../data/regions.ts";
 import {
   AUCTION_INCREMENT,
   AUCTION_MIN_FRACTION,
@@ -18,51 +17,50 @@ import {
   EXPRESS_PRICE,
   FOREIGN_FEE,
   FOREIGN_FEE_ALL_SOLD,
-  PAYOUT_BASE,
-  PAYOUT_PER_DOT,
   SUPERCHIEF_PRICE,
-} from './constants.ts'
-import type { GameState, Payee, Phase, Player, PlayerId } from './types.ts'
+} from "./constants.ts";
+import type { GameState, Payee, Phase, Player, PlayerId } from "./types.ts";
+import payoffs from "./payoffs.json";
 
 export function getPlayer(state: GameState, id: PlayerId): Player {
-  const p = state.players.find((x) => x.id === id)
-  if (!p) throw new Error(`Unknown player ${id}`)
-  return p
+  const p = state.players.find((x) => x.id === id);
+  if (!p) throw new Error(`Unknown player ${id}`);
+  return p;
 }
 
 export function currentPlayer(state: GameState): Player {
-  const p = state.players[state.current]
-  if (!p) throw new Error(`Bad current player index ${state.current}`)
-  return p
+  const p = state.players[state.current];
+  if (!p) throw new Error(`Bad current player index ${state.current}`);
+  return p;
 }
 
 // Who must act next (null when the game is over).
 export function actor(state: GameState): PlayerId | null {
-  if (state.phase.kind === 'gameOver') return null
-  if (state.phase.kind === 'auction') return state.phase.bidders[state.phase.turn] ?? null
-  return currentPlayer(state).id
+  if (state.phase.kind === "gameOver") return null;
+  if (state.phase.kind === "auction")
+    return state.phase.bidders[state.phase.turn] ?? null;
+  return currentPlayer(state).id;
 }
 
-export function targetCity(p: Player): string | null {
-  return p.declared ? p.home : p.destination
+export function targetCity(p: Player): City | null {
+  return p.declared ? p.home : p.destination;
 }
 
-export function cityOfPlayer(p: Player): string | null {
-  return p.at === null ? null : cityAt(p.at)
+export function cityOfPlayer(p: Player): City | null {
+  return p.at === null ? null : cityAt(p.at);
 }
 
 export function regionOfPlayer(p: Player): RegionId | null {
-  const c = cityOfPlayer(p)
-  return c ? getCity(c).region : null
+  const c = cityOfPlayer(p);
+  return c ? getCity(c).region : null;
 }
 
-export function payout(origin: string, destination: string): number {
-  const dots = dotsBetween(origin, destination)
-  return Math.round((PAYOUT_BASE + PAYOUT_PER_DOT * dots) / 500) * 500
+export function payout(origin: City, destination: City) {
+  return payoffs[origin][destination];
 }
 
 export function foreignFee(state: GameState): number {
-  return state.allSoldOnce ? FOREIGN_FEE_ALL_SOLD : FOREIGN_FEE
+  return state.allSoldOnce ? FOREIGN_FEE_ALL_SOLD : FOREIGN_FEE;
 }
 
 // Full (non-established) fee for a player riding a railroad right now.
@@ -71,10 +69,10 @@ export function fullRate(
   playerId: PlayerId,
   railroad: string,
 ): { payee: Payee | null; rate: number } {
-  const owner = state.owners[railroad] ?? null
-  if (owner === playerId) return { payee: null, rate: 0 }
-  if (owner === null) return { payee: 'bank', rate: BANK_FEE }
-  return { payee: owner, rate: foreignFee(state) }
+  const owner = state.owners[railroad] ?? null;
+  if (owner === playerId) return { payee: null, rate: 0 };
+  if (owner === null) return { payee: "bank", rate: BANK_FEE };
+  return { payee: owner, rate: foreignFee(state) };
 }
 
 // Fee that would apply to taking this edge as the next step, considering establishment.
@@ -83,33 +81,33 @@ export function stepRate(
   playerId: PlayerId,
   edgeId: EdgeId,
 ): { payee: Payee | null; rate: number } {
-  const edge = getEdge(edgeId)
-  const p = getPlayer(state, playerId)
-  const full = fullRate(state, playerId, edge.railroad)
+  const edge = getEdge(edgeId);
+  const p = getPlayer(state, playerId);
+  const full = fullRate(state, playerId, edge.railroad);
   if (
     state.turn.establishedActive &&
     p.established &&
     p.established.railroad === edge.railroad &&
     full.payee !== null
   ) {
-    return { payee: full.payee, rate: Math.min(full.rate, p.established.rate) }
+    return { payee: full.payee, rate: Math.min(full.rate, p.established.rate) };
   }
-  return full
+  return full;
 }
 
 // Fees owed so far this turn per payee (the highest rate used for each), minus what was paid.
 export function feesOwed(state: GameState): { to: Payee; amount: number }[] {
-  const max = new Map<Payee, number>()
+  const max = new Map<Payee, number>();
   for (const u of state.turn.usage) {
-    if (u.payee === null || u.rate <= 0) continue
-    max.set(u.payee, Math.max(max.get(u.payee) ?? 0, u.rate))
+    if (u.payee === null || u.rate <= 0) continue;
+    max.set(u.payee, Math.max(max.get(u.payee) ?? 0, u.rate));
   }
-  const out: { to: Payee; amount: number }[] = []
+  const out: { to: Payee; amount: number }[] = [];
   for (const [to, amount] of max) {
-    const due = amount - (state.turn.paid[to] ?? 0)
-    if (due > 0) out.push({ to, amount: due })
+    const due = amount - (state.turn.paid[to] ?? 0);
+    if (due > 0) out.push({ to, amount: due });
   }
-  return out
+  return out;
 }
 
 // Extra fee the player would owe for taking this step now (0 if already covered this turn).
@@ -118,71 +116,86 @@ export function stepExtraFee(
   playerId: PlayerId,
   edgeId: EdgeId,
 ): { payee: Payee | null; extra: number } {
-  const { payee, rate } = stepRate(state, playerId, edgeId)
-  if (payee === null) return { payee, extra: 0 }
-  let covered = state.turn.paid[payee] ?? 0
-  for (const u of state.turn.usage) if (u.payee === payee) covered = Math.max(covered, u.rate)
-  return { payee, extra: Math.max(0, rate - covered) }
+  const { payee, rate } = stepRate(state, playerId, edgeId);
+  if (payee === null) return { payee, extra: 0 };
+  let covered = state.turn.paid[payee] ?? 0;
+  for (const u of state.turn.usage)
+    if (u.payee === payee) covered = Math.max(covered, u.rate);
+  return { payee, extra: Math.max(0, rate - covered) };
 }
 
 export function legalSteps(state: GameState): EdgeId[] {
-  if (state.phase.kind !== 'moving' || state.turn.movesLeft <= 0) return []
-  const p = currentPlayer(state)
-  if (p.at === null) return []
-  const used = new Set(state.turn.usedEdges)
-  return (BOARD.nodeEdges[p.at] ?? []).filter((e) => !used.has(e))
+  if (state.phase.kind !== "moving" || state.turn.movesLeft <= 0) return [];
+  const p = currentPlayer(state);
+  if (p.at === null) return [];
+  const used = new Set(state.turn.usedEdges);
+  return (BOARD.nodeEdges[p.at] ?? []).filter((e) => !used.has(e));
 }
 
 export function ownedRailroads(state: GameState, playerId: PlayerId): string[] {
-  return Object.keys(state.owners).filter((r) => state.owners[r] === playerId)
+  return Object.keys(state.owners).filter((r) => state.owners[r] === playerId);
 }
 
 export function bankRailroads(state: GameState): string[] {
-  return Object.keys(state.owners).filter((r) => state.owners[r] === null)
+  return Object.keys(state.owners).filter((r) => state.owners[r] === null);
 }
 
 export function canDeclare(state: GameState, playerId: PlayerId): boolean {
-  if (state.phase.kind !== 'startTrip') return false
-  const p = currentPlayer(state)
-  if (p.id !== playerId || p.declared || p.home === null) return false
+  if (state.phase.kind !== "startTrip") return false;
+  const p = currentPlayer(state);
+  if (p.id !== playerId || p.declared || p.home === null) return false;
   // Must be at a previous destination: i.e. finished at least one trip.
-  if (p.origin === null || cityOfPlayer(p) !== p.origin) return false
-  return p.cash >= state.options.declareAmount
+  if (p.origin === null || cityOfPlayer(p) !== p.origin) return false;
+  return p.cash >= state.options.declareAmount;
 }
 
-export function trainPrice(train: 'express' | 'superchief'): number {
-  return train === 'express' ? EXPRESS_PRICE : SUPERCHIEF_PRICE
+export function trainPrice(train: "express" | "superchief"): number {
+  return train === "express" ? EXPRESS_PRICE : SUPERCHIEF_PRICE;
 }
 
-export function canBuyTrain(p: Player, train: 'express' | 'superchief'): boolean {
-  if (train === 'express' && p.train !== 'freight') return false
-  if (train === 'superchief' && p.train === 'superchief') return false
-  return p.cash >= trainPrice(train)
+export function canBuyTrain(
+  p: Player,
+  train: "express" | "superchief",
+): boolean {
+  if (train === "express" && p.train !== "freight") return false;
+  if (train === "superchief" && p.train === "superchief") return false;
+  return p.cash >= trainPrice(train);
 }
 
-export function canBuyRailroad(state: GameState, p: Player, railroad: string): boolean {
-  return state.owners[railroad] === null && p.cash >= getRailroad(railroad).price
+export function canBuyRailroad(
+  state: GameState,
+  p: Player,
+  railroad: string,
+): boolean {
+  return (
+    state.owners[railroad] === null && p.cash >= getRailroad(railroad).price
+  );
 }
 
 export function auctionMinBid(price: number): number {
-  return Math.ceil((price * AUCTION_MIN_FRACTION) / AUCTION_INCREMENT) * AUCTION_INCREMENT
+  return (
+    Math.ceil((price * AUCTION_MIN_FRACTION) / AUCTION_INCREMENT) *
+    AUCTION_INCREMENT
+  );
 }
 
-export function nextMinBid(phase: Extract<Phase, { kind: 'auction' }>): number {
-  return phase.highBid === null ? phase.minBid : phase.highBid + AUCTION_INCREMENT
+export function nextMinBid(phase: Extract<Phase, { kind: "auction" }>): number {
+  return phase.highBid === null
+    ? phase.minBid
+    : phase.highBid + AUCTION_INCREMENT;
 }
 
 export function homesTaken(state: GameState): string[] {
-  return state.players.flatMap((p) => (p.home ? [p.home] : []))
+  return state.players.flatMap((p) => (p.home ? [p.home] : []));
 }
 
 export function activePlayers(state: GameState): Player[] {
-  return state.players.filter((p) => !p.out)
+  return state.players.filter((p) => !p.out);
 }
 
 export interface RouteOptions {
   // Extra cost (in dots) for a step that adds a fee, per $1,000 of fee.
-  feeWeight?: number
+  feeWeight?: number;
 }
 
 // Cheapest path from the current player's dot to a target node. Cost is dots plus a fee penalty.
@@ -193,81 +206,84 @@ export function planRoute(
   target: NodeId,
   opts: RouteOptions = {},
 ): EdgeId[] {
-  const p = getPlayer(state, playerId)
-  if (p.at === null) return []
-  const feeWeight = opts.feeWeight ?? 0.6
-  const used = new Set(state.turn.usedEdges)
-  const edgePenalty = new Map<string, number>()
+  const p = getPlayer(state, playerId);
+  if (p.at === null) return [];
+  const feeWeight = opts.feeWeight ?? 0.6;
+  const used = new Set(state.turn.usedEdges);
+  const edgePenalty = new Map<string, number>();
   const penaltyFor = (railroad: string): number => {
-    let v = edgePenalty.get(railroad)
+    let v = edgePenalty.get(railroad);
     if (v === undefined) {
-      const { payee, rate } = fullRate(state, playerId, railroad)
-      v = payee === null ? 0 : (rate / 1000) * feeWeight * 0.25
-      edgePenalty.set(railroad, v)
+      const { payee, rate } = fullRate(state, playerId, railroad);
+      v = payee === null ? 0 : (rate / 1000) * feeWeight * 0.25;
+      edgePenalty.set(railroad, v);
     }
-    return v
-  }
-  const n = BOARD.nodes.length
-  const dist = new Float64Array(n).fill(Infinity)
-  const prev = new Int32Array(n).fill(-1)
-  const done = new Uint8Array(n)
-  dist[p.at] = 0
+    return v;
+  };
+  const n = BOARD.nodes.length;
+  const dist = new Float64Array(n).fill(Infinity);
+  const prev = new Int32Array(n).fill(-1);
+  const done = new Uint8Array(n);
+  dist[p.at] = 0;
   // Small graph: O(n^2) Dijkstra is fine.
   for (;;) {
-    let u = -1
-    let best = Infinity
+    let u = -1;
+    let best = Infinity;
     for (let i = 0; i < n; i++) {
-      const d = dist[i] as number
+      const d = dist[i] as number;
       if (!done[i] && d < best) {
-        best = d
-        u = i
+        best = d;
+        u = i;
       }
     }
-    if (u === -1 || u === target) break
-    done[u] = 1
+    if (u === -1 || u === target) break;
+    done[u] = 1;
     for (const eid of BOARD.nodeEdges[u] ?? []) {
-      if (used.has(eid)) continue
-      const e = getEdge(eid)
-      const v = otherEnd(e, u)
-      const cost = best + 1 + penaltyFor(e.railroad)
+      if (used.has(eid)) continue;
+      const e = getEdge(eid);
+      const v = otherEnd(e, u);
+      const cost = best + 1 + penaltyFor(e.railroad);
       if (cost < (dist[v] as number)) {
-        dist[v] = cost
-        prev[v] = eid
+        dist[v] = cost;
+        prev[v] = eid;
       }
     }
   }
-  if (!Number.isFinite(dist[target] as number)) return []
-  const path: EdgeId[] = []
-  let cur = target
+  if (!Number.isFinite(dist[target] as number)) return [];
+  const path: EdgeId[] = [];
+  let cur = target;
   while (cur !== p.at) {
-    const eid = prev[cur] as number
-    if (eid < 0) return []
-    path.push(eid)
-    cur = otherEnd(getEdge(eid), cur)
+    const eid = prev[cur] as number;
+    if (eid < 0) return [];
+    path.push(eid);
+    cur = otherEnd(getEdge(eid), cur);
   }
-  return path.reverse()
+  return path.reverse();
 }
 
 export function targetNode(p: Player): NodeId | null {
-  const c = targetCity(p)
-  return c ? nodeOfCity(c) : null
+  const c = targetCity(p);
+  return c ? nodeOfCity(c) : null;
 }
 
 // The step to take without asking: the only legal one, or continuing along the same railroad between
 // cities (mid-leg dots are never real junctions). Null when the player has a real choice.
 export function forcedStep(state: GameState): EdgeId | null {
-  const legal = legalSteps(state)
-  if (legal.length === 1) return legal[0] ?? null
-  if (legal.length === 0) return null
-  const p = currentPlayer(state)
-  if (p.at === null || cityAt(p.at) !== null) return null
-  const lastUsed = state.turn.usedEdges[state.turn.usedEdges.length - 1]
-  if (lastUsed === undefined) return null
-  const prev = getEdge(lastUsed)
-  const cameFrom = otherEnd(prev, p.at)
+  const legal = legalSteps(state);
+  if (legal.length === 1) return legal[0] ?? null;
+  if (legal.length === 0) return null;
+  const p = currentPlayer(state);
+  if (p.at === null || cityAt(p.at) !== null) return null;
+  const lastUsed = state.turn.usedEdges[state.turn.usedEdges.length - 1];
+  if (lastUsed === undefined) return null;
+  const prev = getEdge(lastUsed);
+  const cameFrom = otherEnd(prev, p.at);
   const same = legal.filter((e) => {
-    const edge = getEdge(e)
-    return edge.railroad === prev.railroad && otherEnd(edge, p.at as NodeId) !== cameFrom
-  })
-  return same.length === 1 ? (same[0] ?? null) : null
+    const edge = getEdge(e);
+    return (
+      edge.railroad === prev.railroad &&
+      otherEnd(edge, p.at as NodeId) !== cameFrom
+    );
+  });
+  return same.length === 1 ? (same[0] ?? null) : null;
 }

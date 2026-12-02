@@ -16,7 +16,7 @@ The mechanics are in the tradition of classic dice-driven rail games like Rail B
 | State      | `zustand` store wrapping a pure game engine                              |
 | Map        | `us-atlas` (public-domain US Census shapes), `d3-geo`, `topojson-client` |
 | Test       | Vitest                                                                   |
-| Lint / fmt | oxlint, oxfmt                                                            |
+| Lint / fmt | oxlint, prettier                                                         |
 
 ## Scripts
 
@@ -26,7 +26,7 @@ pnpm build          # typecheck + production build
 pnpm test           # run tests once
 pnpm test:watch     # tests in watch mode
 pnpm lint           # oxlint
-pnpm format         # oxfmt (write)
+pnpm format         # prettier (write)
 pnpm check          # typecheck + lint + format check + tests
 ```
 
@@ -54,11 +54,11 @@ human input / bot policy ──► Action ──► engine.apply(state, action) 
 
 ### Map model
 
-- **Cities** have a name, lat/lon, a region, a size class (square size, railroad prices) and an approximate 1950 metro population (destination odds). They're projected with `geoAlbersUsa`, matching the pre-projected `us-atlas` state shapes, so cities sit on the map correctly.
+- **Cities** have a name, lat/lon, a region, a size class (square size, railroad prices). They're projected with `geoAlbersUsa`, matching the pre-projected `us-atlas` state shapes, so cities sit on the map correctly.
 - **Railroads** are 34 historical roads of the mid-1950s (Pennsylvania, Santa Fe, Union Pacific, Southern, Katy, Cotton Belt, Florida East Coast and so on), each routed along its real main lines between board cities.
 - **Track** is a graph of milepost nodes. Each edge belongs to one railroad, and parallel edges between the same two nodes are allowed when two companies run the same corridor.
 - **Authoring:** each railroad is written as an ordered list of city/junction waypoints. A build step fills in mileposts along each leg based on distance. Legs between the same two waypoints share mileposts, so parallel lines line up.
-- **Derived tables:** payouts come from a formula on shortest-path distance, railroad prices from track length and cities served, and destination dice tables from city populations. None are typed in by hand.
+- **Derived tables:** payouts come from a formula on shortest-path distance, railroad prices from track length and cities served. None are typed in by hand. The destination dice tables are the exception: they're transcribed from the board's charts.
 - Data validation tests check that the network is connected, every city is reachable, every railroad is contiguous, and every table covers every roll.
 
 ## Game rules
