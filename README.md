@@ -1,0 +1,91 @@
+# Highball
+
+_(working title)_
+
+A single-player railroad tycoon board game in the browser: you against bots on a 3D tabletop map of the United States. Roll dice to move your train, haul freight between cities for cash, buy railroads so you pay less to travel and your rivals pay you more, then race home once you're rich.
+
+The mechanics are in the tradition of classic dice-driven rail games like Rail Baron and Boxcars. The map, railroad network, companies, payout tables, art and name are all original to this project. See [Originality](#originality).
+
+## Stack
+
+| Concern    | Choice                                                                   |
+| ---------- | ------------------------------------------------------------------------ |
+| Build      | Vite 8, TypeScript 7 (strict), pnpm                                      |
+| UI         | React 19 (HTML overlay for HUD, dialogs, log)                            |
+| 3D         | three.js via `@react-three/fiber` + `@react-three/drei`                  |
+| State      | `zustand` store wrapping a pure game engine                              |
+| Map        | `us-atlas` (public-domain US Census shapes), `d3-geo`, `topojson-client` |
+| Test       | Vitest                                                                   |
+| Lint / fmt | oxlint, oxfmt                                                            |
+
+## Scripts
+
+```bash
+pnpm dev            # dev server
+pnpm build          # typecheck + production build
+pnpm test           # run tests once
+pnpm test:watch     # tests in watch mode
+pnpm lint           # oxlint
+pnpm format         # oxfmt (write)
+pnpm check          # typecheck + lint + format check + tests
+```
+
+## Architecture
+
+```
+src/
+  engine/   Pure TypeScript game rules. No React, no three.js, no Math.random.
+  data/     Map and game data: cities, regions, railroads, track, payout/destination tables.
+  bots/     Bot policies: (state, playerId) => Action, built on the engine's legal-move API.
+  store/    zustand store: holds GameState, dispatches actions, paces bot turns, persists saves.
+  render/   three.js scene (R3F): board, track, cities, trains, camera, picking.
+  ui/       React HTML overlay: player panels, dice, buy dialogs, game log, menus.
+```
+
+The core rule is **one-way data flow**:
+
+```
+human input / bot policy ──► Action ──► engine.apply(state, action) ──► new GameState ──► store ──► render + ui
+```
+
+- **The engine is a pure reducer.** `apply(state, action)` returns a new state or a typed error. All randomness comes from a seeded RNG stored in `GameState`, so any game can be replayed from its seed and action log. That makes it testable, savable (one JSON blob in `localStorage`), and debuggable ("replay game 1234 to turn 57").
+- **Humans and bots use the same Action API.** The engine exposes `legalActions(state)` and route helpers, and bots pick from those. Bots never touch state directly, so they can't cheat by accident.
+- **The renderer only reads.** three.js objects come from store state and never hold game truth. Movement animations play a path the engine already resolved.
+
+### Map model
+
+- **Cities** have a name, lat/lon and a region. They're projected with `geoAlbersUsa`, matching the pre-projected `us-atlas` state shapes, so cities sit on the map correctly.
+- **Track** is a graph of milepost nodes. Each edge belongs to one railroad, and parallel edges between the same two nodes are allowed when two companies run the same corridor.
+- **Authoring:** each railroad is written as an ordered list of city/junction waypoints. A build step fills in mileposts along each leg based on distance. Legs between the same two waypoints share mileposts, so parallel lines line up.
+- **Derived tables:** payouts come from a formula on shortest-path distance, and destination dice tables are generated from city weights. Neither is typed in by hand.
+- Data validation tests check that the network is connected, every city is reachable, every railroad is contiguous, and every table covers every roll.
+
+## Game rules
+
+All numbers live in `src/engine/constants.ts`. The full rules spec and implementation plan are in [docs/PLAN.md](docs/PLAN.md).
+
+- **Players:** you + 1–5 bots. Each starts with $20,000 and a Freight train. Roll for a home region, then pick a free city in it.
+- **Destinations:** at the start of each trip, roll for a region (colored die odd/even + two white dice), then for a city in that region. Rolling your current region lets you pick any region. The trip pays a generated payoff based on network distance.
+- **Movement:** roll two white dice and move exactly that many dots, stopping early only on arrival. Each rail link can be used once per turn. Bonus roll of the colored die on boxcars (6-6), on any doubles with an Express, or every turn with a Super Chief.
+- **User fees (per turn):** $1,000 to the bank if you used any bank lines; $5,000 to each player whose lines you used ($10,000 once every railroad has been sold). Trains established on a line keep the old rate while they stay on it.
+- **Buying:** right after a payoff you may buy one item: a bank railroad, an Express ($4,000) or a Super Chief ($40,000).
+- **Debt:** if you can't pay, auction railroads to the other players (minimum half price; the bank buys unsold ones at half). Out of railroads and cash means you're out.
+- **Winning:** with the declare amount (default $200,000) at the start of a trip, declare for home. Reach home still holding that much after fees to win. The first rival whose train lands on or passes through yours collects $50,000 and sends you to your alternate destination.
+
+## Roadmap
+
+Milestone checklist with details: [docs/PLAN.md](docs/PLAN.md#milestones-one-or-two-per-iteration).
+
+0. **Foundation:** tooling, app shell, seeded RNG. _(done)_
+1. **Map data:** cities, regions, railroad waypoint routes, milepost generation, validation tests, generated destination and payout tables. _(done)_
+2. **Engine core:** setup, destination rolls, movement, bonus turns, fees with establishment, payouts, purchasing, turn order. _(done)_
+3. **Engine endgame + bots:** debt and auctions, declaring, rover play, winning; baseline bot policy and headless sim (`pnpm sim`). _(done)_
+4. **Store + 3D board:** zustand store with bot pacing and saves; map texture, track, cities, labels, camera. _(done)_
+5. **Pieces + interaction:** wooden train tokens, marker discs, movement animation, route choice at junctions. _(done)_
+6. **HUD + flows:** menu, color pick, setup, turn panels, buy/auction/debt sheets, log, game over, phone landscape layout. _(done)_
+7. **Polish + verification:** every flow verified in the browser at phone (844×390) and desktop sizes. _(done for MVP)_
+8. **Later:** smarter bots, sound, game-length tuning, undo for misclicks, a real-device touch pass.
+
+## Originality
+
+This project borrows _mechanics_, which aren't protected, and nothing else. Specifically, it does **not** copy any published game's board, railroad roster, route network, payoff chart, destination tables, rules text, artwork or name. Geography comes from public-domain Census data. Railroad companies are fictional. Tables are generated from our own data.

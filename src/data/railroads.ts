@@ -1,0 +1,331 @@
+// Fictional railroad companies. Routes are ordered city-id waypoint lists; each consecutive pair is a
+// leg that gets mileposts generated in board.ts.
+
+export type LineStyle = 'dots' | 'dashes' | 'squares' | 'dashdot'
+
+export interface RailroadDef {
+  id: string
+  code: string
+  name: string
+  color: string
+  style: LineStyle
+  routes: readonly (readonly string[])[]
+}
+
+export const RAILROADS: readonly RailroadDef[] = [
+  {
+    id: 'twn',
+    code: 'T&N',
+    name: 'Tidewater & Northern',
+    color: '#c8323c',
+    style: 'dashes',
+    routes: [
+      [
+        'portland_me',
+        'boston',
+        'hartford',
+        'new_york',
+        'philadelphia',
+        'baltimore',
+        'washington',
+        'richmond',
+        'norfolk',
+      ],
+    ],
+  },
+  {
+    id: 'elr',
+    code: 'ELR',
+    name: 'Empire Lakes Railway',
+    color: '#e0a800',
+    style: 'dots',
+    routes: [
+      ['new_york', 'albany', 'syracuse', 'buffalo', 'cleveland', 'toledo', 'chicago'],
+      ['boston', 'albany'],
+    ],
+  },
+  {
+    id: 'ksc',
+    code: 'KSC',
+    name: 'Keystone Central',
+    color: '#8b1e2d',
+    style: 'squares',
+    routes: [['philadelphia', 'harrisburg', 'pittsburgh', 'columbus', 'indianapolis', 'st_louis']],
+  },
+  {
+    id: 'aw',
+    code: 'AW',
+    name: 'Allegheny Western',
+    color: '#1f5fa8',
+    style: 'dashes',
+    routes: [
+      ['washington', 'pittsburgh', 'cleveland', 'detroit', 'grand_rapids', 'chicago'],
+      ['buffalo', 'pittsburgh'],
+    ],
+  },
+  {
+    id: 'brg',
+    code: 'BR&G',
+    name: 'Blue Ridge & Gulf',
+    color: '#2e8b57',
+    style: 'dashes',
+    routes: [
+      [
+        'washington',
+        'richmond',
+        'raleigh',
+        'charlotte',
+        'atlanta',
+        'birmingham',
+        'mobile',
+        'new_orleans',
+      ],
+    ],
+  },
+  {
+    id: 'pcl',
+    code: 'PCL',
+    name: 'Palmetto Coast Line',
+    color: '#e07b39',
+    style: 'dots',
+    routes: [
+      ['norfolk', 'raleigh', 'charleston_sc', 'savannah', 'jacksonville', 'miami'],
+      ['jacksonville', 'tampa'],
+    ],
+  },
+  {
+    id: 'cgr',
+    code: 'CGR',
+    name: 'Cumberland Gap Route',
+    color: '#6a3d9a',
+    style: 'dashes',
+    routes: [['norfolk', 'richmond', 'charleston_wv', 'cincinnati', 'indianapolis', 'chicago']],
+  },
+  {
+    id: 'bgs',
+    code: 'BGS',
+    name: 'Bluegrass Southern',
+    color: '#3a9bd9',
+    style: 'dots',
+    routes: [
+      [
+        'detroit',
+        'toledo',
+        'columbus',
+        'cincinnati',
+        'louisville',
+        'nashville',
+        'atlanta',
+        'savannah',
+      ],
+      ['atlanta', 'jacksonville'],
+    ],
+  },
+  {
+    id: 'sml',
+    code: 'SML',
+    name: 'Smoky Mountain Line',
+    color: '#5b8c2a',
+    style: 'squares',
+    routes: [
+      [
+        'charleston_sc',
+        'charlotte',
+        'knoxville',
+        'nashville',
+        'memphis',
+        'little_rock',
+        'shreveport',
+        'dallas',
+      ],
+    ],
+  },
+  {
+    id: 'dl',
+    code: 'D&L',
+    name: 'Delta & Lakes',
+    color: '#d1495b',
+    style: 'dots',
+    routes: [['chicago', 'peoria', 'st_louis', 'memphis', 'jackson', 'new_orleans']],
+  },
+  {
+    id: 'lp',
+    code: 'L&P',
+    name: 'Lakehead & Pacific',
+    color: '#00798c',
+    style: 'dashes',
+    routes: [
+      ['duluth', 'minneapolis', 'fargo', 'bismarck', 'billings', 'butte', 'spokane', 'seattle'],
+    ],
+  },
+  {
+    id: 'bsl',
+    code: 'BSL',
+    name: 'Badger State Line',
+    color: '#b5651d',
+    style: 'dashdot',
+    routes: [
+      ['chicago', 'milwaukee', 'minneapolis'],
+      ['minneapolis', 'des_moines', 'kansas_city'],
+    ],
+  },
+  {
+    id: 'olp',
+    code: 'OLP',
+    name: 'Overland Pacific',
+    color: '#c9a227',
+    style: 'dashes',
+    routes: [
+      [
+        'chicago',
+        'des_moines',
+        'omaha',
+        'north_platte',
+        'cheyenne',
+        'rock_springs',
+        'salt_lake_city',
+        'reno',
+        'sacramento',
+        'san_francisco',
+      ],
+    ],
+  },
+  {
+    id: 'str',
+    code: 'STR',
+    name: 'Sunset Trail Railway',
+    color: '#4b4b9b',
+    style: 'dashes',
+    routes: [
+      [
+        'chicago',
+        'kansas_city',
+        'wichita',
+        'dodge_city',
+        'amarillo',
+        'albuquerque',
+        'flagstaff',
+        'los_angeles',
+      ],
+    ],
+  },
+  {
+    id: 'rmc',
+    code: 'RMC',
+    name: 'Rocky Mountain Central',
+    color: '#7f6000',
+    style: 'dots',
+    routes: [['st_louis', 'kansas_city', 'denver', 'grand_junction', 'salt_lake_city']],
+  },
+  {
+    id: 'lsw',
+    code: 'LS&W',
+    name: 'Lone Star & Western',
+    color: '#e8590c',
+    style: 'squares',
+    routes: [
+      ['new_orleans', 'houston', 'san_antonio', 'el_paso', 'tucson', 'phoenix', 'los_angeles'],
+    ],
+  },
+  {
+    id: 'rrl',
+    code: 'RRL',
+    name: 'Red River Line',
+    color: '#a61e4d',
+    style: 'dashes',
+    routes: [['st_louis', 'springfield_mo', 'tulsa', 'oklahoma_city', 'amarillo']],
+  },
+  {
+    id: 'gcp',
+    code: 'GC&P',
+    name: 'Gulf Coast & Plains',
+    color: '#2b8a3e',
+    style: 'dots',
+    routes: [['kansas_city', 'tulsa', 'dallas', 'houston']],
+  },
+  {
+    id: 'bvl',
+    code: 'BVL',
+    name: 'Brazos Valley Line',
+    color: '#1971c2',
+    style: 'squares',
+    routes: [['oklahoma_city', 'dallas', 'austin', 'san_antonio', 'corpus_christi', 'houston']],
+  },
+  {
+    id: 'pcr',
+    code: 'PCR',
+    name: 'Pacific Coast Route',
+    color: '#0b7285',
+    style: 'dots',
+    routes: [
+      [
+        'seattle',
+        'portland_or',
+        'medford',
+        'sacramento',
+        'san_francisco',
+        'fresno',
+        'los_angeles',
+        'san_diego',
+      ],
+    ],
+  },
+  {
+    id: 'csr',
+    code: 'CSR',
+    name: 'Cascade & Snake River',
+    color: '#5f3dc4',
+    style: 'dots',
+    routes: [
+      ['portland_or', 'pendleton', 'boise', 'pocatello', 'salt_lake_city'],
+      ['pendleton', 'spokane'],
+    ],
+  },
+  {
+    id: 'ssl',
+    code: 'SSL',
+    name: 'Silver State Line',
+    color: '#868e96',
+    style: 'dashes',
+    routes: [['butte', 'pocatello', 'salt_lake_city', 'las_vegas', 'los_angeles']],
+  },
+  {
+    id: 'mvl',
+    code: 'MVL',
+    name: 'Missouri Valley Line',
+    color: '#d6336c',
+    style: 'dashdot',
+    routes: [['wichita', 'lincoln', 'omaha', 'sioux_falls', 'fargo']],
+  },
+  {
+    id: 'bhw',
+    code: 'BH&W',
+    name: 'Black Hills & Western',
+    color: '#343a40',
+    style: 'dashes',
+    routes: [
+      ['minneapolis', 'sioux_falls', 'rapid_city', 'billings'],
+      ['rapid_city', 'cheyenne', 'denver'],
+    ],
+  },
+  {
+    id: 'dsw',
+    code: 'DSW',
+    name: 'Desert Southwestern',
+    color: '#f08c00',
+    style: 'dashdot',
+    routes: [
+      ['el_paso', 'albuquerque', 'denver'],
+      ['albuquerque', 'flagstaff', 'las_vegas'],
+      ['flagstaff', 'phoenix'],
+    ],
+  },
+  {
+    id: 'ozg',
+    code: 'OZG',
+    name: 'Ozark & Gulf',
+    color: '#9c36b5',
+    style: 'squares',
+    routes: [['kansas_city', 'springfield_mo', 'memphis', 'birmingham', 'atlanta']],
+  },
+]

@@ -1,0 +1,175 @@
+import type { EdgeId, NodeId } from '../data/board.ts'
+import type { RegionId } from '../data/regions.ts'
+import type { RngState } from './rng.ts'
+
+export type PlayerColor = 'red' | 'blue' | 'green' | 'yellow' | 'black' | 'white'
+export const PLAYER_COLORS: readonly PlayerColor[] = [
+  'red',
+  'blue',
+  'green',
+  'yellow',
+  'black',
+  'white',
+]
+
+export type TrainKind = 'freight' | 'express' | 'superchief'
+export type PlayerId = string
+export type Payee = PlayerId | 'bank'
+
+export interface PlayerSetup {
+  name: string
+  color: PlayerColor
+  isBot: boolean
+}
+
+export interface GameOptions {
+  seed: number
+  declareAmount: number
+  players: PlayerSetup[]
+}
+
+export interface Player {
+  id: PlayerId
+  name: string
+  color: PlayerColor
+  isBot: boolean
+  cash: number
+  train: TrainKind
+  home: string | null
+  at: NodeId | null
+  origin: string | null
+  // Rolled destination. While declared this is the alternate destination.
+  destination: string | null
+  declared: boolean
+  // City where the player declared; origin for the alternate-destination payoff.
+  declaredFrom: string | null
+  established: { railroad: string; rate: number } | null
+  out: boolean
+}
+
+export interface StepUsage {
+  railroad: string
+  payee: Payee | null
+  rate: number
+}
+
+export interface TurnState {
+  usedEdges: EdgeId[]
+  path: NodeId[]
+  usage: StepUsage[]
+  // Amount already paid to each payee this turn (fees are once per payee per turn).
+  paid: Record<string, number>
+  trainAtStart: TrainKind
+  white: [number, number] | null
+  red: number | null
+  movesLeft: number
+  bonusDue: boolean
+  bonusTaken: boolean
+  // Arrived during the normal roll with a bonus still due: the bonus starts the next trip.
+  bonusAfterArrival: boolean
+  // Still riding the line we were established on at turn start.
+  establishedActive: boolean
+}
+
+export interface Debt {
+  to: Payee
+  amount: number
+}
+
+export type Resume = 'purchase' | 'endTurn' | 'afterArrival'
+
+export type Phase =
+  | { kind: 'homeRegion' }
+  | { kind: 'homeCity'; region: RegionId }
+  | { kind: 'startTrip' }
+  | { kind: 'chooseRegion'; rolled: RegionId }
+  | { kind: 'destCity'; region: RegionId }
+  | { kind: 'move' }
+  | { kind: 'moving' }
+  | { kind: 'bonus' }
+  | { kind: 'purchase' }
+  | { kind: 'debt'; owed: Debt[]; resume: Resume }
+  | {
+      kind: 'auction'
+      railroad: string
+      seller: PlayerId
+      minBid: number
+      highBid: number | null
+      highBidder: PlayerId | null
+      bidders: PlayerId[]
+      turn: number
+      passes: number
+      owed: Debt[]
+      resume: Resume
+    }
+  | { kind: 'gameOver' }
+
+export type RollKind = 'homeRegion' | 'region' | 'city' | 'move' | 'bonus'
+
+export interface RollRecord {
+  player: PlayerId
+  kind: RollKind
+  white: [number, number] | null
+  red: number | null
+  seq: number
+}
+
+export type LogKind =
+  | 'info'
+  | 'roll'
+  | 'payout'
+  | 'fee'
+  | 'buy'
+  | 'sell'
+  | 'declare'
+  | 'rover'
+  | 'win'
+  | 'out'
+
+export interface LogEntry {
+  seq: number
+  turn: number
+  player: PlayerId | null
+  kind: LogKind
+  text: string
+  amount?: number
+}
+
+export interface GameState {
+  version: 1
+  seed: number
+  rng: RngState
+  options: GameOptions
+  players: Player[]
+  current: number
+  turnNumber: number
+  owners: Record<string, PlayerId | null>
+  allSoldOnce: boolean
+  turn: TurnState
+  phase: Phase
+  log: LogEntry[]
+  logSeq: number
+  lastRoll: RollRecord | null
+  winner: PlayerId | null
+}
+
+export type Action =
+  | { type: 'rollHomeRegion'; player: PlayerId }
+  | { type: 'chooseHome'; player: PlayerId; city: string }
+  | { type: 'declare'; player: PlayerId }
+  | { type: 'rollRegion'; player: PlayerId }
+  | { type: 'pickRegion'; player: PlayerId; region: RegionId }
+  | { type: 'rollCity'; player: PlayerId }
+  | { type: 'rollMove'; player: PlayerId }
+  | { type: 'step'; player: PlayerId; edge: EdgeId }
+  | { type: 'rollBonus'; player: PlayerId }
+  | { type: 'buyRailroad'; player: PlayerId; railroad: string }
+  | { type: 'buyTrain'; player: PlayerId; train: 'express' | 'superchief' }
+  | { type: 'skipPurchase'; player: PlayerId }
+  | { type: 'sellRailroad'; player: PlayerId; railroad: string }
+  | { type: 'bid'; player: PlayerId; amount: number }
+  | { type: 'passBid'; player: PlayerId }
+
+export type ApplyResult =
+  | { state: GameState; error?: undefined }
+  | { error: string; state?: undefined }

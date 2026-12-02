@@ -1,0 +1,7 @@
+import { CircleGeometry, PlaneGeometry } from 'three'
+
+// Flat unit shapes lying on the board, shared by instanced decals.
+export const circleGeo = new CircleGeometry(1, 14).rotateX(-Math.PI / 2)
+export const rectGeo = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+
+export const CITY_SIZE = { 1: 3.4, 2: 4.2, 3: 5 } as const
