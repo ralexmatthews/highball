@@ -511,6 +511,12 @@ tr.clickable:hover {
   font-weight: 700;
   opacity: 0.8;
 }
+.opt-sub.yours {
+  color: #2e7d32;
+}
+.opt-sub.unpaid {
+  color: #b3261e;
+}
 .opt-main small {
   font-weight: 500;
   opacity: 0.75;
@@ -825,6 +831,11 @@ tr.clickable:hover {
   height: 10px;
   flex: none;
   vertical-align: middle;
+}
+
+.road-swatch.dir {
+  width: 26px;
+  height: 26px;
 }
 
 .option.selected {

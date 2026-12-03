@@ -37,12 +37,14 @@ export function edgeOffset(
   return { nx: -dy / len, ny: dx / len, off: (i - (k - 1) / 2) * LANE };
 }
 
-// Segment endpoints of an edge after lane offset, in map units.
+// Segment endpoints of an edge after lane offset, in map units. `lane` overrides the offset.
 export function edgeSegment(
   board: Board,
   edge: BoardEdge,
+  lane?: number,
 ): [number, number, number, number] {
-  const { nx, ny, off } = edgeOffset(board, edge);
+  const { nx, ny, off: own } = edgeOffset(board, edge);
+  const off = lane ?? own;
   return [
     edge.ax + nx * off,
     edge.ay + ny * off,
@@ -63,12 +65,13 @@ export function edgeMarks(
   board: Board,
   edge: BoardEdge,
   scale = 1,
+  lane?: number,
 ): { circles: CircleMark[]; rects: RectMark[] } {
   const circles: CircleMark[] = [];
   const rects: RectMark[] = [];
   const road = board.railroadById[edge.railroad];
   if (!road) return { circles, rects };
-  const [x1, y1, x2, y2] = edgeSegment(board, edge);
+  const [x1, y1, x2, y2] = edgeSegment(board, edge, lane);
   const dx = x2 - x1;
   const dy = y2 - y1;
   const len = Math.hypot(dx, dy);
@@ -125,6 +128,31 @@ export function edgeMarks(
     }
   }
   return { circles, rects };
+}
+
+// Lane offsets that pull apart edges sharing a leg, `spacing` apart in their usual lane order.
+// Edges alone on their leg are left out and keep their own lane.
+export function spreadLanes(
+  board: Board,
+  edgeIds: readonly number[],
+  spacing: number,
+): Map<number, number> {
+  const byLeg = new Map<number, BoardEdge[]>();
+  for (const id of edgeIds) {
+    const e = board.edges[id];
+    if (!e) continue;
+    byLeg.set(e.leg, [...(byLeg.get(e.leg) ?? []), e]);
+  }
+  const out = new Map<number, number>();
+  for (const [legId, edges] of byLeg) {
+    if (edges.length < 2) continue;
+    const order = board.legs[legId]?.railroads ?? [];
+    edges.sort((a, b) => order.indexOf(a.railroad) - order.indexOf(b.railroad));
+    edges.forEach((e, i) =>
+      out.set(e.id, (i - (edges.length - 1) / 2) * spacing),
+    );
+  }
+  return out;
 }
 
 export function buildTrackMarks(board: Board = BOARD): {

@@ -1,6 +1,6 @@
 import { MapControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef, type ComponentRef } from "react";
+import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import { PerspectiveCamera, Vector3 } from "three";
 import { BOARD } from "../data/board.ts";
 import { currentPlayer } from "../engine/index.ts";
@@ -96,6 +96,11 @@ export function CameraRig() {
   );
   const fittedFor = useRef("");
   const maxDistance = useRef(14);
+  // Must be stable: drei reconnects the controls whenever this changes, and doing that
+  // mid-gesture drops the pointerup listener and leaves the controls stuck (no zoom).
+  const onStart = useCallback(() => {
+    goal.current = null;
+  }, []);
 
   useFrame(({ camera }, dt) => {
     const c = controls.current;
@@ -181,7 +186,7 @@ export function CameraRig() {
       minDistance={1.2}
       maxDistance={14}
       zoomSpeed={1.2}
-      onStart={() => (goal.current = null)}
+      onStart={onStart}
     />
   );
 }

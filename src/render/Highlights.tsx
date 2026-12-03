@@ -1,6 +1,15 @@
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Color, InstancedMesh, MeshBasicMaterial, Object3D } from "three";
+import {
+  Color,
+  Group,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  Shape,
+  ShapeGeometry,
+} from "three";
 import { BOARD, getEdge, otherEnd } from "../data/board.ts";
 import {
   actor,
@@ -17,6 +26,7 @@ import { circleGeo, rectGeo, TAP_SLOP } from "./shared.ts";
 import {
   edgeMarks,
   edgeSegment,
+  spreadLanes,
   type CircleMark,
   type RectMark,
 } from "./trackGeometry.ts";
@@ -71,6 +81,8 @@ function RoutePreview({ game, player }: { game: GameState; player: string }) {
 const STEP_SCALE = 2;
 const STEP_BAND = 4.6;
 const STEP_HIT = 7;
+// Choices sharing a leg are pulled apart this far (band width plus a small gap).
+const STEP_LANE = STEP_BAND + 1.2;
 const BAND_DIM = new Color("#fff3c4");
 const BAND_BRIGHT = new Color("#fffdf5");
 const dummy = new Object3D();
@@ -94,13 +106,38 @@ function barOf([x1, y1, x2, y2]: [number, number, number, number]): Bar {
   };
 }
 
+// Flat pill (stadium) lying on the board along x, with fully rounded ends.
+// Cached by length; bounded by the board's track segments.
+const pillCache = new Map<number, ShapeGeometry>();
+function pillGeo(len: number) {
+  const hit = pillCache.get(len);
+  if (hit) return hit;
+  const wid = STEP_BAND * S;
+  const r = Math.min(wid, len) / 2;
+  const h = Math.max(0, len / 2 - r);
+  const s = new Shape();
+  s.moveTo(-h, -r);
+  s.lineTo(h, -r);
+  s.absarc(h, 0, r, -Math.PI / 2, Math.PI / 2, false);
+  s.lineTo(-h, r);
+  s.absarc(-h, 0, r, Math.PI / 2, (3 * Math.PI) / 2, false);
+  const geo = new ShapeGeometry(s, 12).rotateX(-Math.PI / 2);
+  pillCache.set(len, geo);
+  return geo;
+}
+
 function stepShape(key: string) {
   const ids = key.split(",").filter(Boolean).map(Number);
-  const segs = ids.map((id) => barOf(edgeSegment(BOARD, getEdge(id))));
+  const lanes = spreadLanes(BOARD, ids, STEP_LANE);
+  // Spread choices get tap targets as wide as their lane so neighbors don't overlap.
+  const segs = ids.map((id) => ({
+    ...barOf(edgeSegment(BOARD, getEdge(id), lanes.get(id))),
+    hit: lanes.has(id) ? STEP_LANE : STEP_HIT,
+  }));
   const circles: CircleMark[] = [];
   const rects: RectMark[] = [];
   for (const id of ids) {
-    const m = edgeMarks(BOARD, getEdge(id), STEP_SCALE);
+    const m = edgeMarks(BOARD, getEdge(id), STEP_SCALE, lanes.get(id));
     circles.push(...m.circles);
     rects.push(...m.rects);
   }
@@ -113,26 +150,15 @@ function StepChoices({ game, player }: { game: GameState; player: string }) {
   const edges = legalSteps(game);
   const key = edges.join(",");
   const shape = stepShape(key);
-  const band = useRef<InstancedMesh>(null);
   const dots = useRef<InstancedMesh>(null);
   const bars = useRef<InstancedMesh>(null);
-  const bandMat = useRef<MeshBasicMaterial>(null);
   const dotMat = useRef<MeshBasicMaterial>(null);
   const barMat = useRef<MeshBasicMaterial>(null);
 
+  const bands = useRef<Group>(null);
+
   // Few instances, so placing them on every render is cheap.
   useLayoutEffect(() => {
-    const bm = band.current;
-    if (bm) {
-      shape.segs.forEach((b, i) => {
-        dummy.position.set(b.x, LAYER.highlight, b.z);
-        dummy.rotation.set(0, b.rotY, 0);
-        dummy.scale.set(b.len, 1, STEP_BAND * S);
-        dummy.updateMatrix();
-        bm.setMatrixAt(i, dummy.matrix);
-      });
-      bm.instanceMatrix.needsUpdate = true;
-    }
     const dm = dots.current;
     if (dm) {
       shape.circles.forEach((m, i) => {
@@ -165,10 +191,11 @@ function StepChoices({ game, player }: { game: GameState; player: string }) {
 
   useFrame(() => {
     const t = 0.5 + Math.sin(performance.now() / 180) * 0.5;
-    const bm = bandMat.current;
-    if (bm) {
-      bm.color.lerpColors(BAND_DIM, BAND_BRIGHT, t);
-      bm.opacity = 0.7 + t * 0.25;
+    for (const child of bands.current?.children ?? []) {
+      const m = child instanceof Mesh ? child.material : null;
+      if (!(m instanceof MeshBasicMaterial)) continue;
+      m.color.lerpColors(BAND_DIM, BAND_BRIGHT, t);
+      m.opacity = 0.45 + t * 0.2;
     }
     for (const m of [dotMat.current, barMat.current])
       if (m) m.opacity = 0.45 + t * 0.55;
@@ -176,20 +203,23 @@ function StepChoices({ game, player }: { game: GameState; player: string }) {
 
   return (
     <group key={key}>
-      {shape.segs.length > 0 && (
-        <instancedMesh
-          ref={band}
-          args={[rectGeo, undefined, shape.segs.length]}
-          renderOrder={7}
-        >
-          <meshBasicMaterial
-            ref={bandMat}
-            transparent
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </instancedMesh>
-      )}
+      <group ref={bands}>
+        {shape.segs.map((b, i) => (
+          <mesh
+            key={i}
+            geometry={pillGeo(b.len)}
+            position={[b.x, LAYER.highlight, b.z]}
+            rotation-y={b.rotY}
+            renderOrder={7}
+          >
+            <meshBasicMaterial
+              transparent
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+        ))}
+      </group>
       {shape.circles.length > 0 && (
         <instancedMesh
           ref={dots}
@@ -222,7 +252,7 @@ function StepChoices({ game, player }: { game: GameState; player: string }) {
             geometry={rectGeo}
             position={[b.x, LAYER.highlight, b.z]}
             rotation-y={b.rotY}
-            scale={[b.len, 1, STEP_HIT * S]}
+            scale={[b.len, 1, b.hit * S]}
             onClick={onClick}
           >
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />

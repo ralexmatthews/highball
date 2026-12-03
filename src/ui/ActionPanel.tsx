@@ -109,12 +109,24 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
               const fee = stepExtraFee(game, p.id, eid);
               const owner = game.owners[e.railroad];
               const ownerP = owner ? getPlayer(game, owner) : null;
-              const feeText =
+              const feeKind =
                 fee.payee === null
                   ? "yours"
                   : fee.extra === 0
                     ? "covered"
+                    : "unpaid";
+              const feeText =
+                feeKind === "yours"
+                  ? "Yours"
+                  : feeKind === "covered"
+                    ? "Covered"
                     : `${money(fee.extra)} ${fee.payee === "bank" ? "bank" : `→ ${ownerP?.name ?? ""}`}`;
+              // Screen direction of the first step; map y and screen y both point south.
+              const fromA = p.at === e.a;
+              const angle = Math.atan2(
+                fromA ? e.by - e.ay : e.ay - e.by,
+                fromA ? e.bx - e.ax : e.ax - e.bx,
+              );
               return (
                 <button
                   key={eid}
@@ -124,19 +136,12 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
                     dispatch({ type: "step", player: p.id, edge: eid })
                   }
                 >
-                  <RoadSwatch road={road} />
+                  <RoadSwatch road={road} angle={angle} />
                   <span className="opt-stack">
                     <span className="opt-main">
                       {road.code} → {toward ?? "junction"}
                     </span>
-                    <span
-                      className="opt-sub"
-                      style={
-                        ownerP ? { color: PLAYER_HEX[ownerP.color] } : undefined
-                      }
-                    >
-                      {feeText}
-                    </span>
+                    <span className={`opt-sub ${feeKind}`}>{feeText}</span>
                   </span>
                 </button>
               );
