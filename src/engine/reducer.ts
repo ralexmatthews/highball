@@ -169,7 +169,7 @@ function finishTurn(s: GameState) {
   startTurn(s);
 }
 
-// Pay what's owed this turn. Returns false if the player went into debt (phase set to debt).
+// Pay this trip's fees (on arrival). Returns false if the player went into debt (phase set to debt).
 function settle(s: GameState, resume: Resume): boolean {
   const owed = feesOwed(s);
   if (owed.length === 0) return true;
@@ -179,7 +179,7 @@ function settle(s: GameState, resume: Resume): boolean {
 function payAll(s: GameState, p: Player, owed: Debt[]) {
   for (const d of owed) {
     transfer(s, p.id, d.to, d.amount);
-    s.turn.paid[d.to] = (s.turn.paid[d.to] ?? 0) + d.amount;
+    p.tripPaid[d.to] = (p.tripPaid[d.to] ?? 0) + d.amount;
     log(
       s,
       "fee",
@@ -284,8 +284,9 @@ function afterPurchase(s: GameState) {
   }
 }
 
+// Fees aren't paid at the end of a turn; they wait for arrival.
 function endTurn(s: GameState) {
-  if (settle(s, "endTurn")) finishTurn(s);
+  finishTurn(s);
 }
 
 function segmentEnd(s: GameState) {
@@ -376,18 +377,31 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
     s.phase = { kind: "homeCity", region };
   },
 
-  chooseHome(s, p, a) {
-    if (s.phase.kind !== "homeCity") fail("Not time to choose a home city");
-    const city = getCity(a.city);
-    if (city.region !== s.phase.region)
-      fail(`${city.name} is not in ${REGIONS[s.phase.region].name}`);
-    if (homesTaken(s).includes(city.name))
-      fail(`${city.name} is already someone's home`);
-    p.home = city.name;
+  rollHomeCity(s, p) {
+    if (s.phase.kind !== "homeCity") fail("Not time to roll for a home city");
+    const r = rollTable(s);
+    const city = lookup(CITY_TABLES[s.phase.region], r.parity, r.sum);
+    recordRoll(s, p, "homeCity", r.white, r.red);
+    const name = getCity(city).name;
+    if (homesTaken(s).includes(city)) {
+      log(
+        s,
+        "roll",
+        `${p.name} rolled ${r.parity} ${r.sum}: ${name}, already someone's home. Roll again.`,
+        p.id,
+      );
+      return;
+    }
+    p.home = city;
     p.origin = null;
-    p.at = nodeOfCity(city.name);
+    p.at = nodeOfCity(city);
     s.turn.path = [p.at];
-    log(s, "info", `${p.name} chose ${city.name} as home`, p.id);
+    log(
+      s,
+      "roll",
+      `${p.name} rolled ${r.parity} ${r.sum}: home city ${name}`,
+      p.id,
+    );
     s.phase = { kind: "startTrip" };
   },
 
@@ -467,6 +481,10 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
     }
     p.destination = city;
     p.origin = here;
+    // New trip: owners are charged afresh. The finished trip's fees were settled on arrival.
+    p.tripOwed = {};
+    p.tripPaid = {};
+    s.turn.usage = [];
     const label = p.declared ? "alternate destination" : "destination";
     log(
       s,
@@ -529,6 +547,8 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
       payee: rate.payee,
       rate: rate.rate,
     });
+    if (rate.payee !== null && rate.rate > 0)
+      p.tripOwed[rate.payee] = Math.max(p.tripOwed[rate.payee] ?? 0, rate.rate);
     // Passing through a crossing is free; the move is spent on the dot after it.
     if (!BOARD.nodes[p.at]?.crossing) t.movesLeft--;
 
@@ -686,4 +706,27 @@ export function apply(state: GameState, action: Action): ApplyResult {
     throw e;
   }
   return { state: s };
+}
+
+// Brings an older save up to date. Saves from before fees were settled on arrival lack tripOwed,
+// and may sit in an end-of-turn debt mid-trip: that debt goes onto the trip's bill instead.
+export function upgradeSave(state: GameState): GameState {
+  const s = structuredClone(state);
+  for (const p of s.players) {
+    if (p.tripOwed) continue;
+    p.tripOwed = { ...p.tripPaid };
+  }
+  const p = currentPlayer(s);
+  const ph = s.phase;
+  if (
+    ph.kind === "debt" &&
+    ph.resume === "endTurn" &&
+    p.at !== null &&
+    p.at !== targetNode(p)
+  ) {
+    for (const d of ph.owed)
+      p.tripOwed[d.to] = (p.tripPaid[d.to] ?? 0) + d.amount;
+    finishTurn(s);
+  }
+  return s;
 }

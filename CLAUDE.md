@@ -18,7 +18,8 @@ Single-player (human vs bots) dice-driven railroad board game. Vite + React 19 +
 - `src/render/` and `src/ui/` read from the zustand store and dispatch actions. No game logic there. If a component computes a rule (fees, legality, payouts), move that into the engine.
 - In the render loop, don't set React state per frame. Use refs and `useFrame` for animation, and instancing for many repeated meshes (mileposts, ties).
 - Gameplay numbers belong in `src/engine/constants.ts`, not inline.
-- Track is hand-drawn in the editor (`editor.html`, `src/editor/`) and saved to `src/data/track.json`; edit it there, not by hand. Railroads not drawn yet fall back to their city routes in `railroads.ts`. Prices are derived by code, never hand-typed. The destination tables in `tables.ts` are the exception: they're transcribed from the board's charts.
+- Track is hand-drawn in the editor (`editor.html`, `src/editor/`) and saved to `src/data/track.json`; edit it there, not by hand. Railroads not drawn yet fall back to their city routes in `railroads.ts`. Payouts are derived by code, never hand-typed. The exceptions are the destination tables in `tables.ts` and each railroad's `price` in `railroads.ts`: both are transcribed from the board game's charts.
+- Railroad colors and line patterns (8 colors x 4 patterns) are assigned by code in `src/data/railroadStyles.ts` so railroads meeting at a city differ; don't hand-pick them in `railroads.ts`.
 
 ## Originality
 

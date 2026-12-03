@@ -3,7 +3,6 @@ import {
   bfsDistances,
   getEdge,
   getRailroad,
-  nodeOfCity,
   otherEnd,
 } from "../data/board.ts";
 import { citiesInRegion, getCity, type City } from "../data/cities.ts";
@@ -17,7 +16,6 @@ import {
   cityOfPlayer,
   EXPRESS_PRICE,
   getPlayer,
-  homesTaken,
   legalSteps,
   nextMinBid,
   ownedRailroads,
@@ -33,23 +31,6 @@ import {
 
 function reserve(state: GameState): number {
   return state.allSoldOnce ? 22_000 : 12_000;
-}
-
-export function bestHome(state: GameState, region: RegionId): City {
-  const taken = new Set(homesTaken(state));
-  const options = citiesInRegion(region).filter((c) => !taken.has(c.name));
-  let best = options[0];
-  let bestScore = -1;
-  for (const c of options) {
-    const score =
-      (BOARD.nodeEdges[nodeOfCity(c.name)]?.length ?? 0) * 10 + c.weight;
-    if (score > bestScore) {
-      best = c;
-      bestScore = score;
-    }
-  }
-  if (!best) throw new Error(`No free home in ${region}`);
-  return best.name;
 }
 
 export function bestRegion(here: City): RegionId {
@@ -168,11 +149,7 @@ export function chooseAction(state: GameState, playerId: PlayerId): Action {
     case "homeRegion":
       return { type: "rollHomeRegion", player: p.id };
     case "homeCity":
-      return {
-        type: "chooseHome",
-        player: p.id,
-        city: bestHome(state, ph.region),
-      };
+      return { type: "rollHomeCity", player: p.id };
     case "startTrip":
       return canDeclare(state, p.id)
         ? { type: "declare", player: p.id }

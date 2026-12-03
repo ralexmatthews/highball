@@ -1,13 +1,12 @@
-import {
-  MILES_PER_DOT,
-  PRICE_MAX,
-  PRICE_BASE,
-  PRICE_MIN,
-  PRICE_PER_CITY_WEIGHT,
-  PRICE_PER_DOT,
-} from "../engine/constants.ts";
+import { MILES_PER_DOT } from "../engine/constants.ts";
 import { CITIES, TWIN_CITIES, type City, type CityObject } from "./cities.ts";
 import { milesBetween, project } from "./geo.ts";
+import {
+  assignLineStyles,
+  conflictKey,
+  type Conflicts,
+  type LineStyle,
+} from "./railroadStyles.ts";
 import { RAILROADS, type RailroadDef } from "./railroads.ts";
 import { parseTrack, type NodeRef, type TrackData } from "./track.ts";
 import trackJson from "./track.json";
@@ -48,8 +47,7 @@ export interface Leg {
   railroads: string[];
 }
 
-export interface Railroad extends RailroadDef {
-  price: number;
+export interface Railroad extends RailroadDef, LineStyle {
   dots: number;
   cities: City[];
   // True once the railroad comes from the track editor rather than generated city-to-city legs.
@@ -77,15 +75,6 @@ export function legDots(a: CityObject, b: CityObject): number {
   );
 }
 
-export function railroadPrice(dots: number, cityWeight: number): number {
-  const raw =
-    PRICE_BASE + dots * PRICE_PER_DOT + cityWeight * PRICE_PER_CITY_WEIGHT;
-  return Math.min(
-    PRICE_MAX,
-    Math.max(PRICE_MIN, Math.round(raw / 1000) * 1000),
-  );
-}
-
 function hash(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
@@ -94,6 +83,50 @@ function hash(text: string): string {
   }
   return (h >>> 0).toString(16).padStart(8, "0");
 }
+
+// How strongly each pair of railroads should look different: every city they share counts most,
+// running side by side counts once, and meeting at plain dots or crossings adds a little (capped).
+function lineConflicts(
+  nodes: BoardNode[],
+  edges: BoardEdge[],
+  legs: Leg[],
+  nodeEdges: EdgeId[][],
+): Conflicts {
+  const cities: Conflicts = new Map();
+  const dots: Conflicts = new Map();
+  const lanes = new Set<string>();
+  const pairs = (roads: Iterable<string>, fn: (key: string) => void) => {
+    const list = [...new Set(roads)];
+    for (let i = 0; i < list.length; i++)
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i];
+        const b = list[j];
+        if (a !== undefined && b !== undefined) fn(conflictKey(a, b));
+      }
+  };
+  nodes.forEach((n, i) => {
+    const roads = (nodeEdges[i] ?? []).flatMap((e) => {
+      const r = edges[e]?.railroad;
+      return r === undefined ? [] : [r];
+    });
+    const into = n.city ? cities : dots;
+    pairs(roads, (k) => into.set(k, (into.get(k) ?? 0) + 1));
+  });
+  for (const leg of legs) pairs(leg.railroads, (k) => lanes.add(k));
+  const out: Conflicts = new Map();
+  for (const k of new Set([...cities.keys(), ...dots.keys(), ...lanes]))
+    out.set(
+      k,
+      (cities.get(k) ?? 0) * CITY_CONFLICT +
+        (lanes.has(k) ? LANE_CONFLICT : 0) +
+        Math.min(DOT_CONFLICT_CAP, dots.get(k) ?? 0),
+    );
+  return out;
+}
+
+const CITY_CONFLICT = 4;
+const LANE_CONFLICT = 3;
+const DOT_CONFLICT_CAP = 2;
 
 // Railroads with hand-drawn paths in `track` use them; the rest fall back to generated legs along
 // their city routes in railroads.ts.
@@ -199,7 +232,7 @@ export function buildBoard(
     return added;
   };
 
-  const railroads: Railroad[] = defs.map((def) => {
+  const built = defs.map((def) => {
     const served = new Set<City>();
     const serve = (ref: NodeRef) => {
       if (typeof ref === "string" && cityByName.has(ref))
@@ -291,17 +324,7 @@ export function buildBoard(
         }
       }
     }
-    const cityWeight = [...served].reduce(
-      (sum, id) => sum + (cityByName.get(id)?.weight ?? 0),
-      0,
-    );
-    return {
-      ...def,
-      dots,
-      drawn,
-      cities: [...served],
-      price: railroadPrice(dots, cityWeight),
-    };
+    return { ...def, dots, drawn, cities: [...served] };
   });
 
   const nodeEdges: EdgeId[][] = nodes.map(() => []);
@@ -309,6 +332,16 @@ export function buildBoard(
     nodeEdges[e.a]?.push(e.id);
     nodeEdges[e.b]?.push(e.id);
   }
+
+  const styles = assignLineStyles(
+    built.map((r) => r.id),
+    lineConflicts(nodes, edges, legs, nodeEdges),
+  );
+  const railroads: Railroad[] = built.map((r) => {
+    const style = styles[r.id];
+    if (!style) throw new Error(`No line style for ${r.id}`);
+    return { ...r, ...style };
+  });
 
   const signature = hash(
     nodes.map((n) => (n.crossing ? "x" : n.city ? "c" : ".")).join("") +

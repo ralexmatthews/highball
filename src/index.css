@@ -818,3 +818,35 @@ tr.clickable:hover {
 .rotate .btn {
   border-color: var(--paper);
 }
+
+.road-swatch {
+  display: inline-block;
+  width: 24px;
+  height: 10px;
+  flex: none;
+  vertical-align: middle;
+}
+
+.option.selected {
+  border-color: var(--accent);
+  background: #fff0c8;
+  box-shadow: 0 0 0 2px rgba(30, 80, 130, 0.25);
+}
+.buy-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: -2px 0 4px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #fffaf0;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  font-size: 13px;
+}
+.buy-detail p {
+  margin: 0;
+}
+.buy-cash {
+  font-size: 12px;
+  opacity: 0.8;
+}

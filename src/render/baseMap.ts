@@ -12,7 +12,8 @@ import {
   BOARD_MIN_X,
   BOARD_MIN_Y,
 } from "./coords.ts";
-import { RAILROADS } from "../data/railroads.ts";
+import { BOARD } from "../data/board.ts";
+import type { LinePattern } from "../data/railroadStyles.ts";
 import { FIPS_TO_POSTAL } from "./fips.ts";
 import { legendCells } from "./legend.ts";
 
@@ -188,33 +189,33 @@ function drawTitle(ctx: CanvasRenderingContext2D) {
 
 export function strokeStyleSample(
   ctx: CanvasRenderingContext2D,
-  style: string,
+  pattern: LinePattern,
   color: string,
   x: number,
   y: number,
   len: number,
 ) {
   ctx.fillStyle = color;
-  if (style === "dots") {
+  ctx.strokeStyle = color;
+  if (pattern === "solid") {
+    ctx.fillRect(x, y - 0.55, len, 1.1);
+  } else if (pattern === "dots") {
     for (let i = 0; i <= len; i += 2.6) {
       ctx.beginPath();
       ctx.arc(x + i, y, 0.8, 0, Math.PI * 2);
       ctx.fill();
     }
-  } else if (style === "squares") {
+  } else if (pattern === "squares") {
     for (let i = 0; i <= len; i += 3)
       ctx.fillRect(x + i - 0.75, y - 0.75, 1.5, 1.5);
-  } else if (style === "dashes") {
-    for (let i = 0; i + 2.6 <= len; i += 3.8)
-      ctx.fillRect(x + i, y - 0.5, 2.6, 1);
   } else {
-    for (let i = 0, n = 0; i <= len; i += 3, n++) {
-      if (n % 2 === 0) ctx.fillRect(x + i - 1.2, y - 0.5, 2.4, 1);
-      else {
-        ctx.beginPath();
-        ctx.arc(x + i, y, 0.7, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    ctx.lineWidth = 0.65;
+    for (let i = 1.6; i <= len; i += 3.2) {
+      ctx.beginPath();
+      ctx.moveTo(x + i - 1.2, y - 1.1);
+      ctx.lineTo(x + i, y);
+      ctx.lineTo(x + i - 1.2, y + 1.1);
+      ctx.stroke();
     }
   }
 }
@@ -224,11 +225,11 @@ function drawLegend(ctx: CanvasRenderingContext2D) {
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   for (const c of legendCells()) {
-    const r = RAILROADS.find((x) => x.id === c.railroad);
+    const r = BOARD.railroadById[c.railroad];
     if (!r) continue;
     ctx.fillStyle = "rgba(239,230,207,0.85)";
     ctx.fillRect(c.x, c.y, c.w, c.h);
-    strokeStyleSample(ctx, r.style, r.color, c.x + 3, c.y + 6, c.w - 6);
+    strokeStyleSample(ctx, r.pattern, r.color, c.x + 3, c.y + 6, c.w - 6);
     ctx.fillStyle = INK;
     ctx.font = "bold 6.5px Georgia, serif";
     ctx.fillText(r.code, c.x + 3, c.y + 13);

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { getEdge, getRailroad, heading, otherEnd } from "../data/board.ts";
-import { citiesInRegion, getCity, type City } from "../data/cities.ts";
+import { getCity, type City } from "../data/cities.ts";
 import { REGION_IDS, REGIONS } from "../data/regions.ts";
 import {
   actor,
@@ -16,7 +16,6 @@ import {
   feesOwed,
   forcedStep,
   getPlayer,
-  homesTaken,
   legalSteps,
   nextMinBid,
   ownedRailroads,
@@ -24,13 +23,16 @@ import {
   stepExtraFee,
   SUPERCHIEF_PRICE,
   targetCity,
+  type Action,
   type GameState,
   type Player,
+  type TrainKind,
 } from "../engine/index.ts";
 import { PLAYER_HEX } from "../render/colors.ts";
 import { useGame } from "../store/gameStore.ts";
 import { Dice } from "./Dice.tsx";
 import { money } from "./format.ts";
+import { RoadSwatch } from "./RoadSwatch.tsx";
 
 function cityName(id: City | null): string {
   return id ? getCity(id).name : "—";
@@ -67,6 +69,18 @@ function TripInfo({ p, declareAmount }: { p: Player; declareAmount: number }) {
   );
 }
 
+function RouteToggle() {
+  const showRoute = useGame((s) => s.showRoute);
+  const autoRoute = useGame((s) => s.autoRoute);
+  const toggleRoute = useGame((s) => s.toggleRoute);
+  if (autoRoute) return null;
+  return (
+    <button type="button" className="btn small" onClick={toggleRoute}>
+      {showRoute ? "Hide fastest route" : "Show fastest route"}
+    </button>
+  );
+}
+
 function RouteOptions({ game, p }: { game: GameState; p: Player }) {
   const dispatch = useGame((s) => s.dispatch);
   const autoRoute = useGame((s) => s.autoRoute);
@@ -99,7 +113,7 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
                 fee.payee === null
                   ? "yours"
                   : fee.extra === 0
-                    ? "paid"
+                    ? "covered"
                     : `${money(fee.extra)} ${fee.payee === "bank" ? "bank" : `→ ${ownerP?.name ?? ""}`}`;
               return (
                 <button
@@ -110,10 +124,7 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
                     dispatch({ type: "step", player: p.id, edge: eid })
                   }
                 >
-                  <span
-                    className="road-chip"
-                    style={{ background: road.color }}
-                  />
+                  <RoadSwatch road={road} />
                   <span className="opt-stack">
                     <span className="opt-main">
                       {road.code} → {toward ?? "junction"}
@@ -148,63 +159,137 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
   );
 }
 
+type Pick =
+  { kind: "train"; train: TrainKind } | { kind: "railroad"; id: string };
+
+const TRAIN_INFO: Record<
+  "express" | "superchief",
+  { name: string; text: string }
+> = {
+  express: {
+    name: "Express",
+    text: "Bonus roll of the red die on any doubles, not just boxcars (6-6).",
+  },
+  superchief: {
+    name: "Super Chief",
+    text: "Bonus roll of the red die every turn.",
+  },
+};
+
 function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
   const dispatch = useGame((s) => s.dispatch);
+  const select = useGame((s) => s.selectRailroad);
+  const [pick, setPick] = useState<Pick | null>(null);
   const roads = bankRailroads(game)
     .map(getRailroad)
     .sort((a, b) => a.price - b.price);
+
+  const choose = (next: Pick) => {
+    const same =
+      pick?.kind === next.kind &&
+      (next.kind === "train"
+        ? pick.kind === "train" && pick.train === next.train
+        : pick.kind === "railroad" && pick.id === next.id);
+    setPick(same ? null : next);
+    select(!same && next.kind === "railroad" ? next.id : null, { frame: true });
+  };
+  const buy = (action: Action) => {
+    select(null);
+    dispatch(action);
+  };
+
+  const detail = (
+    price: number,
+    affordable: boolean,
+    body: React.ReactNode,
+    action: Action,
+  ) => (
+    <div className="buy-detail">
+      {body}
+      <div className="buy-cash">
+        {affordable
+          ? `Cash after: ${money(p.cash - price)}`
+          : `You need ${money(Math.max(0, price - p.cash))} more.`}
+      </div>
+      <button
+        type="button"
+        className="btn primary"
+        disabled={!affordable}
+        onClick={() => buy(action)}
+      >
+        Confirm for {money(price)}
+      </button>
+    </div>
+  );
+
+  const trains = (["express", "superchief"] as const).filter((t) =>
+    t === "express" ? p.train === "freight" : p.train !== "superchief",
+  );
+
   return (
     <>
       <div className="prompt">Buy one item, or skip.</div>
       <div className="options">
-        {canBuyTrain(p, "express") && (
-          <button
-            type="button"
-            className="option"
-            onClick={() =>
-              dispatch({ type: "buyTrain", player: p.id, train: "express" })
-            }
-          >
-            <span className="opt-main">Express</span>
-            <span className="opt-fee">{money(EXPRESS_PRICE)}</span>
-          </button>
-        )}
-        {p.train !== "superchief" && (
-          <button
-            type="button"
-            className="option"
-            disabled={!canBuyTrain(p, "superchief")}
-            onClick={() =>
-              dispatch({ type: "buyTrain", player: p.id, train: "superchief" })
-            }
-          >
-            <span className="opt-main">Super Chief</span>
-            <span className="opt-fee">{money(SUPERCHIEF_PRICE)}</span>
-          </button>
-        )}
-        {roads.map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className="option"
-            disabled={!canBuyRailroad(game, p, r.id)}
-            onClick={() =>
-              dispatch({ type: "buyRailroad", player: p.id, railroad: r.id })
-            }
-            title={r.name}
-          >
-            <span className="road-chip" style={{ background: r.color }} />
-            <span className="opt-main">
-              {r.code} <small>{r.name}</small>
-            </span>
-            <span className="opt-fee">{money(r.price)}</span>
-          </button>
-        ))}
+        {trains.map((t) => {
+          const price = t === "express" ? EXPRESS_PRICE : SUPERCHIEF_PRICE;
+          const on = pick?.kind === "train" && pick.train === t;
+          return (
+            <Fragment key={t}>
+              <button
+                type="button"
+                className={`option${on ? " selected" : ""}`}
+                onClick={() => choose({ kind: "train", train: t })}
+              >
+                <span className="opt-main">{TRAIN_INFO[t].name}</span>
+                <span className="opt-fee">{money(price)}</span>
+              </button>
+              {on &&
+                detail(
+                  price,
+                  canBuyTrain(p, t),
+                  <p>
+                    {TRAIN_INFO[t].text} Replaces your{" "}
+                    {p.train === "freight" ? "Freight" : "Express"}.
+                  </p>,
+                  { type: "buyTrain", player: p.id, train: t },
+                )}
+            </Fragment>
+          );
+        })}
+        {roads.map((r) => {
+          const on = pick?.kind === "railroad" && pick.id === r.id;
+          return (
+            <Fragment key={r.id}>
+              <button
+                type="button"
+                className={`option${on ? " selected" : ""}`}
+                onClick={() => choose({ kind: "railroad", id: r.id })}
+                title={r.name}
+              >
+                <RoadSwatch road={r} />
+                <span className="opt-main">
+                  {r.code} <small>{r.name}</small>
+                </span>
+                <span className="opt-fee">{money(r.price)}</span>
+              </button>
+              {on &&
+                detail(
+                  r.price,
+                  canBuyRailroad(game, p, r.id),
+                  <p>
+                    {r.cities.length} cities, {r.dots} spaces of track. Shown on
+                    the board.
+                  </p>,
+                  { type: "buyRailroad", player: p.id, railroad: r.id },
+                )}
+            </Fragment>
+          );
+        })}
       </div>
       <button
         type="button"
         className="btn"
-        onClick={() => dispatch({ type: "skipPurchase", player: p.id })}
+        onClick={() => buy({ type: "skipPurchase", player: p.id })}
       >
         Skip
       </button>
@@ -293,37 +378,31 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
           </button>
         </>
       );
-    case "homeCity": {
-      const taken = new Set(homesTaken(game));
-      const cities = citiesInRegion(ph.region).filter(
-        (c) => !taken.has(c.name),
-      );
+    case "homeCity":
       return (
         <>
           <div className="prompt">
-            Home region: <b>{REGIONS[ph.region].name}</b>. Choose your home
-            city:
+            Home region: <b>{REGIONS[ph.region].name}</b>. Roll for your home
+            city.
           </div>
-          <div className="options grid">
-            {cities.map((c) => (
-              <button
-                key={c.name}
-                type="button"
-                className="option"
-                onClick={() =>
-                  dispatch({ type: "chooseHome", player: id, city: c.name })
-                }
-              >
-                <span className="opt-main">{c.name}</span>
-              </button>
-            ))}
-          </div>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => dispatch({ type: "rollHomeCity", player: id })}
+          >
+            Roll dice
+          </button>
         </>
       );
-    }
     case "startTrip":
       return (
         <>
+          {game.lastRoll?.kind === "homeCity" &&
+            game.lastRoll.player === id && (
+              <div className="prompt">
+                You rolled <b>{cityName(p.home)}</b> as your home city!
+              </div>
+            )}
           <div className="prompt">
             {p.declared
               ? "Declared! Roll your alternate destination, then head home."
@@ -402,6 +481,7 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
           >
             Roll to move
           </button>
+          <RouteToggle />
         </>
       );
     case "moving":
@@ -409,6 +489,7 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
         <>
           <TripInfo p={p} declareAmount={game.options.declareAmount} />
           <RouteOptions game={game} p={p} />
+          <RouteToggle />
         </>
       );
     case "bonus":
@@ -423,6 +504,7 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
           >
             Roll bonus
           </button>
+          <RouteToggle />
         </>
       );
     case "purchase":
@@ -450,7 +532,7 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
                     })
                   }
                 >
-                  <span className="road-chip" style={{ background: r.color }} />
+                  <RoadSwatch road={r} />
                   <span className="opt-main">{r.code}</span>
                   <span className="opt-fee">
                     min {money(auctionMinBid(r.price))}
@@ -480,7 +562,7 @@ function botStatus(game: GameState, who: Player): string {
   switch (ph.kind) {
     case "homeRegion":
     case "homeCity":
-      return `${who.name} is picking a home city…`;
+      return `${who.name} is rolling for a home city…`;
     case "startTrip":
     case "chooseRegion":
     case "destCity":
@@ -525,7 +607,11 @@ export function ActionPanel() {
         <span className="panel-title">
           {turnPlayer.isBot ? `${turnPlayer.name}'s turn` : "Your turn"}
         </span>
-        {owedNow > 0 && <span className="fees-due">fees {money(owedNow)}</span>}
+        {owedNow > 0 && (
+          <span className="fees-due" title="User fees, paid on arrival">
+            fees {money(owedNow)} due
+          </span>
+        )}
       </div>
       {game.lastRoll && (
         <div className="roll-row">

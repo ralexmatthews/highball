@@ -46,6 +46,10 @@ export interface Player {
   // City where the player declared; origin for the alternate-destination payoff.
   declaredFrom: City | null;
   established: { railroad: string; rate: number } | null;
+  // Highest fee run up with each payee this trip, and what's been paid of it. Each payee is
+  // charged once per trip, and the bill is settled on arrival.
+  tripOwed: Record<string, number>;
+  tripPaid: Record<string, number>;
   out: boolean;
 }
 
@@ -59,8 +63,6 @@ export interface TurnState {
   usedEdges: EdgeId[];
   path: NodeId[];
   usage: StepUsage[];
-  // Amount already paid to each payee this turn (fees are once per payee per turn).
-  paid: Record<string, number>;
   trainAtStart: TrainKind;
   white: [number, number] | null;
   red: number | null;
@@ -106,7 +108,8 @@ export type Phase =
     }
   | { kind: "gameOver" };
 
-export type RollKind = "homeRegion" | "region" | "city" | "move" | "bonus";
+export type RollKind =
+  "homeRegion" | "homeCity" | "region" | "city" | "move" | "bonus";
 
 export interface RollRecord {
   player: PlayerId;
@@ -159,7 +162,7 @@ export interface GameState {
 
 export type Action =
   | { type: "rollHomeRegion"; player: PlayerId }
-  | { type: "chooseHome"; player: PlayerId; city: City }
+  | { type: "rollHomeCity"; player: PlayerId }
   | { type: "declare"; player: PlayerId }
   | { type: "rollRegion"; player: PlayerId }
   | { type: "pickRegion"; player: PlayerId; region: RegionId }

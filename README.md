@@ -4,7 +4,7 @@ _(working title)_
 
 A single-player railroad tycoon board game in the browser: you against bots on a 3D tabletop map of the United States. Roll dice to move your train, haul freight between cities for cash, buy railroads so you pay less to travel and your rivals pay you more, then race home once you're rich.
 
-The mechanics are in the tradition of classic dice-driven rail games like Rail Baron and Boxcars. The railroads are real mid-1950s American companies running on their historical main lines; the board, prices, payout and destination tables, art and name are this project's own. See [Originality](#originality).
+The mechanics are in the tradition of classic dice-driven rail games like Rail Baron and Boxcars. The railroads are real mid-1950s American companies running on their historical main lines; the board, payout and destination tables, art and name are this project's own. See [Originality](#originality).
 
 ## Stack
 
@@ -54,24 +54,24 @@ human input / bot policy ──► Action ──► engine.apply(state, action) 
 
 ### Map model
 
-- **Cities** have a name, lat/lon, a region, a size class (square size, railroad prices). They're projected with `geoAlbersUsa`, matching the pre-projected `us-atlas` state shapes, so cities sit on the map correctly.
+- **Cities** have a name, lat/lon, a region, a size class (square size). They're projected with `geoAlbersUsa`, matching the pre-projected `us-atlas` state shapes, so cities sit on the map correctly.
 - **Railroads** are 34 historical roads of the mid-1950s (Pennsylvania, Santa Fe, Union Pacific, Southern, Katy, Cotton Belt, Florida East Coast and so on), each routed along its real main lines between board cities.
 - **Track** is a graph of milepost nodes. Each edge belongs to one railroad, and parallel edges between the same two nodes are allowed when two companies run the same corridor.
 - **Authoring:** track is drawn by hand in the track editor (`pnpm editor`, or `/editor.html` on the dev server) and saved to `src/data/track.json`: dot positions plus each railroad's paths through dots and cities. Each link between neighbours in a path is one space. Railroads that share a dot can switch there. A **crossing** is a point where lines meet between dots: trains may switch there, but passing through costs no move.
 - **Twin cities** (Minneapolis–St. Paul, San Francisco–Oakland) share one dot for movement, as the rules say, but stay separate cities with their own squares, destinations and payoffs. Track drawn to either twin joins that dot.
 - **Fallback:** a railroad with no drawn track yet uses its city route from `railroads.ts`, with mileposts filled in along straight legs by distance. A railroad switches to its drawn track as soon as it has any.
 - **Saves** record the board's signature, so changing the track discards saves made on the old layout.
-- **Derived tables:** payouts come from a formula on shortest-path distance, railroad prices from track length and cities served. None are typed in by hand. The destination dice tables are the exception: they're transcribed from the board's charts.
+- **Derived tables:** payouts come from a formula on shortest-path distance and aren't typed in by hand. The exceptions are the destination dice tables and the railroad prices, which are transcribed from the board game's charts.
 - Data validation tests check that the network is connected, every city is reachable, every railroad is contiguous (including drawn track), and every table covers every roll.
 
 ## Game rules
 
 All numbers live in `src/engine/constants.ts`. The full rules spec and implementation plan are in [docs/PLAN.md](docs/PLAN.md).
 
-- **Players:** you + 1–5 bots. Each starts with $20,000 and a Freight train. Roll for a home region, then pick a free city in it.
+- **Players:** you + 1–5 bots. Each starts with $20,000 and a Freight train. Roll for a home region, then roll for a home city in it, just like a destination (rerolling if it is already taken).
 - **Destinations:** at the start of each trip, roll for a region (colored die odd/even + two white dice), then for a city in that region. Rolling your current region lets you pick any region. The trip pays a generated payoff based on network distance.
 - **Movement:** roll two white dice and move exactly that many dots, stopping early only on arrival. Each rail link can be used once per turn. Bonus roll of the colored die on boxcars (6-6), on any doubles with an Express, or every turn with a Super Chief.
-- **User fees (per turn):** $1,000 to the bank if you used any bank lines; $5,000 to each player whose lines you used ($10,000 once every railroad has been sold). Trains established on a line keep the old rate while they stay on it.
+- **User fees (per trip, house rule):** each payee is charged once per trip, however many turns it takes: $1,000 to the bank if you used any bank lines; $5,000 to each player whose lines you used ($10,000 once every railroad has been sold). Fees run up over the trip and are paid on arrival, after the payoff. Trains established on a line keep the old rate while they stay on it.
 - **Buying:** right after a payoff you may buy one item: a bank railroad, an Express ($4,000) or a Super Chief ($40,000).
 - **Debt:** if you can't pay, auction railroads to the other players (minimum half price; the bank buys unsold ones at half). Out of railroads and cash means you're out.
 - **Winning:** with the declare amount (default $200,000) at the start of a trip, declare for home. Reach home still holding that much after fees to win. The first rival whose train lands on or passes through yours collects $50,000 and sends you to your alternate destination.

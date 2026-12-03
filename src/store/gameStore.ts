@@ -3,8 +3,10 @@ import { BOARD } from "../data/board.ts";
 import {
   apply,
   createGame,
+  ownedRailroads,
   PLAYER_COLORS,
   STATE_VERSION,
+  upgradeSave,
   type Action,
   type GameState,
   type PlayerColor,
@@ -49,9 +51,13 @@ export interface GameStore {
   game: GameState | null;
   prefs: Prefs;
   autoRoute: boolean;
+  // Highlight the suggested route. Off by default and reset each turn.
+  showRoute: boolean;
   // Auction the human dropped out of; their turns in it pass automatically.
   auctionDropout: string | null;
   showOwnership: boolean;
+  // Highlight every railroad the human owns.
+  showMyNetwork: boolean;
   selectedRailroad: string | null;
   // Bumped when the camera should frame the selected railroad.
   frameSeq: number;
@@ -64,8 +70,10 @@ export interface GameStore {
   dispatch: (action: Action) => void;
   setPrefs: (prefs: Partial<Prefs>) => void;
   setAutoRoute: (on: boolean) => void;
+  toggleRoute: () => void;
   dropOutOfAuction: () => void;
   toggleOwnership: () => void;
+  toggleMyNetwork: () => void;
   selectRailroad: (id: string | null, opts?: { frame?: boolean }) => void;
   setSheet: (sheet: Sheet) => void;
   clearError: () => void;
@@ -80,6 +88,23 @@ function storage(): Storage | null {
   }
 }
 
+// Railroads lit up on the board: the selected one plus, when shown, the human's network.
+export function highlightedRailroads(
+  s: Pick<GameStore, "game" | "selectedRailroad" | "showMyNetwork">,
+): string[] {
+  const ids = new Set<string>();
+  if (s.showMyNetwork && s.game)
+    for (const id of myRailroads(s.game)) ids.add(id);
+  if (s.selectedRailroad) ids.add(s.selectedRailroad);
+  return [...ids];
+}
+
+// Railroads owned by the human player.
+export function myRailroads(game: GameState): string[] {
+  const me = game.players.find((p) => !p.isBot);
+  return me ? ownedRailroads(game, me.id) : [];
+}
+
 export function loadSave(): GameState | null {
   const raw = storage()?.getItem(SAVE_KEY);
   if (!raw) return null;
@@ -88,7 +113,7 @@ export function loadSave(): GameState | null {
     return g.version === STATE_VERSION &&
       g.board === BOARD.signature &&
       g.phase.kind !== "gameOver"
-      ? g
+      ? upgradeSave(g)
       : null;
   } catch {
     return null;
@@ -171,6 +196,7 @@ export const useGame = create<GameStore>((set, get) => {
       game,
       autoRoute:
         game.phase.kind === "moving" && !turnChanged ? get().autoRoute : false,
+      showRoute: turnChanged ? false : get().showRoute,
       focusSeq:
         turnChanged || startedMoving ? get().focusSeq + 1 : get().focusSeq,
       auctionDropout:
@@ -185,8 +211,10 @@ export const useGame = create<GameStore>((set, get) => {
     game: null,
     prefs: loadPrefs(),
     autoRoute: false,
+    showRoute: false,
     auctionDropout: null,
     showOwnership: false,
+    showMyNetwork: false,
     selectedRailroad: null,
     frameSeq: 0,
     sheet: null,
@@ -212,6 +240,7 @@ export const useGame = create<GameStore>((set, get) => {
         sheet: null,
         error: null,
         selectedRailroad: null,
+        showMyNetwork: false,
       });
       setGame(game);
     },
@@ -225,6 +254,7 @@ export const useGame = create<GameStore>((set, get) => {
         sheet: null,
         error: null,
         selectedRailroad: null,
+        showMyNetwork: false,
       });
       setGame(game);
     },
@@ -262,6 +292,10 @@ export const useGame = create<GameStore>((set, get) => {
       schedule();
     },
 
+    toggleRoute() {
+      set({ showRoute: !get().showRoute });
+    },
+
     dropOutOfAuction() {
       const game = get().game;
       if (!game) return;
@@ -271,6 +305,23 @@ export const useGame = create<GameStore>((set, get) => {
 
     toggleOwnership() {
       set({ showOwnership: !get().showOwnership });
+    },
+
+    toggleMyNetwork() {
+      const { game, showMyNetwork, frameSeq } = get();
+      if (showMyNetwork) {
+        set({ showMyNetwork: false });
+        return;
+      }
+      if (!game || myRailroads(game).length === 0) {
+        set({ error: "You don't own any railroads yet." });
+        return;
+      }
+      set({
+        showMyNetwork: true,
+        selectedRailroad: null,
+        frameSeq: frameSeq + 1,
+      });
     },
 
     selectRailroad(id, opts) {

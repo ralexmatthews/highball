@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D } from "three";
 import { BOARD } from "../data/board.ts";
-import { useGame } from "../store/gameStore.ts";
+import { highlightedRailroads, useGame } from "../store/gameStore.ts";
 import { PLAYER_HEX } from "./colors.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
 import { legendCells } from "./legend.ts";
@@ -136,9 +136,17 @@ function placeBars(mesh: InstancedMesh | null, segs: Seg[], width: number) {
   mesh.instanceMatrix.needsUpdate = true;
 }
 
-// Highlighter band under the selected railroad's track, and a ring around its legend card.
+// Highlighter band under the selected railroad's track (or the human's whole network), and a ring
+// around each one's legend card.
 function Selection() {
   const selected = useGame((s) => s.selectedRailroad);
+  const showMyNetwork = useGame((s) => s.showMyNetwork);
+  const game = useGame((s) => s.game);
+  const key = game
+    ? highlightedRailroads({ game, selectedRailroad: selected, showMyNetwork })
+        .sort()
+        .join(",")
+    : "";
   const bars = useRef<InstancedMesh>(null);
   const joints = useRef<InstancedMesh>(null);
   const ringBars = useRef<InstancedMesh>(null);
@@ -159,13 +167,14 @@ function Selection() {
   );
 
   const shape = useMemo(() => {
-    if (!selected) return null;
+    if (!key) return null;
+    const ids = new Set(key.split(","));
     const track: Seg[] = BOARD.edges
-      .filter((e) => e.railroad === selected)
+      .filter((e) => ids.has(e.railroad))
       .map((e) => edgeSegment(BOARD, e));
     const ring: Seg[] = [];
-    const card = legendCells().find((c) => c.railroad === selected);
-    if (card) {
+    for (const card of legendCells()) {
+      if (!ids.has(card.railroad)) continue;
       const r = RING_WIDTH;
       const { x, y, w, h } = card;
       ring.push(
@@ -176,7 +185,7 @@ function Selection() {
       );
     }
     return { track, ring };
-  }, [selected]);
+  }, [key]);
 
   useLayoutEffect(() => {
     if (!shape) return;
@@ -197,7 +206,7 @@ function Selection() {
   }, [shape]);
 
   useFrame(() => {
-    if (!selected) return;
+    if (!key) return;
     const t = 0.5 + Math.sin(performance.now() / 260) * 0.5;
     glow.color.lerpColors(GLOW_A, GLOW_B, t);
     ringMat.color.lerpColors(RING_A, RING_B, t);
@@ -205,7 +214,7 @@ function Selection() {
 
   if (!shape || shape.track.length === 0) return null;
   return (
-    <group key={selected ?? undefined}>
+    <group key={key}>
       <instancedMesh
         ref={bars}
         args={[rectGeo, glow, shape.track.length]}

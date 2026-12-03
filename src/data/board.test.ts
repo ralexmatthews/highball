@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PRICE_MAX, PRICE_MIN } from "../engine/constants.ts";
 import {
   BOARD,
   bfsDistances,
@@ -78,12 +77,14 @@ describe("board", () => {
     }
   });
 
-  it("prices every railroad within range", () => {
-    for (const r of BOARD.railroads) {
-      expect(r.price).toBeGreaterThanOrEqual(PRICE_MIN);
-      expect(r.price).toBeLessThanOrEqual(PRICE_MAX);
-      expect(r.price % 1000).toBe(0);
-    }
+  it("uses the board game's railroad prices", () => {
+    const price = (id: string) => BOARD.railroadById[id]!.price;
+    expect(price("sp")).toBe(42_000);
+    expect(price("atsf")).toBe(40_000);
+    expect(price("rfp")).toBe(4_000);
+    const total = BOARD.railroads.reduce((sum, r) => sum + r.price, 0);
+    expect(total).toBe(514_000);
+    for (const r of BOARD.railroads) expect(r.price % 1000).toBe(0);
   });
 });
 
@@ -103,8 +104,6 @@ describe("twin cities", () => {
       id,
       code: id,
       name: id,
-      color: "#000",
-      style: "dots",
       routes: [],
     })) as unknown as RailroadDef[];
     const board = buildBoard(CITIES, defs, {
@@ -155,8 +154,6 @@ describe("hand-drawn track", () => {
       id,
       code: id.toUpperCase(),
       name: id,
-      color: "#000",
-      style: "dots",
       routes,
     }) as unknown as RailroadDef;
   const defs = [

@@ -4,7 +4,7 @@ import { useEffect, useRef, type ComponentRef } from "react";
 import { PerspectiveCamera, Vector3 } from "three";
 import { BOARD } from "../data/board.ts";
 import { currentPlayer } from "../engine/index.ts";
-import { useGame } from "../store/gameStore.ts";
+import { highlightedRailroads, useGame } from "../store/gameStore.ts";
 import {
   BOARD_MAX_X,
   BOARD_MAX_Y,
@@ -69,10 +69,11 @@ const BOARD_RECT = {
   y1: BOARD_MAX_Y,
 };
 
-function railroadRect(id: string) {
+function railroadsRect(ids: readonly string[]) {
+  const want = new Set(ids);
   const r = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (const e of BOARD.edges) {
-    if (e.railroad !== id) continue;
+    if (!want.has(e.railroad)) continue;
     for (const n of [BOARD.nodes[e.a], BOARD.nodes[e.b]]) {
       if (!n) continue;
       r.x0 = Math.min(r.x0, n.x);
@@ -153,8 +154,12 @@ export function CameraRig() {
   }, [focusSeq]);
 
   useEffect(() => {
-    const id = useGame.getState().selectedRailroad;
-    const rect = id && frameSeq > 0 ? railroadRect(id) : null;
+    // A just-picked railroad gets framed on its own; otherwise the whole network.
+    const st = useGame.getState();
+    const ids = st.selectedRailroad
+      ? [st.selectedRailroad]
+      : highlightedRailroads(st);
+    const rect = ids.length && frameSeq > 0 ? railroadsRect(ids) : null;
     const { camera, size: view } = getThree();
     if (!rect || !(camera instanceof PerspectiveCamera)) return;
     const clear = Math.min(0.45, CARD_CLEAR_PX / view.height);

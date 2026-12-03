@@ -56,6 +56,77 @@ export function edgeMidpoint(board: Board, edge: BoardEdge): [number, number] {
   return [(x1 + x2) / 2, (y1 + y2) / 2];
 }
 
+const CHEVRON_SPREAD = 0.75;
+
+// Pattern marks for one edge. `scale` grows marks and spacing alike (bold step markers use it).
+export function edgeMarks(
+  board: Board,
+  edge: BoardEdge,
+  scale = 1,
+): { circles: CircleMark[]; rects: RectMark[] } {
+  const circles: CircleMark[] = [];
+  const rects: RectMark[] = [];
+  const road = board.railroadById[edge.railroad];
+  if (!road) return { circles, rects };
+  const [x1, y1, x2, y2] = edgeSegment(board, edge);
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  // Leave room around dots and cities, but run straight through crossings.
+  const clearA = board.nodes[edge.a]?.crossing ? 0 : DOT_CLEAR;
+  const clearB = board.nodes[edge.b]?.crossing ? 0 : DOT_CLEAR;
+  if (len < clearA + clearB + 0.5) return { circles, rects };
+  const ux = dx / len;
+  const uy = dy / len;
+  const angle = Math.atan2(dy, dx);
+  const usable = len - clearA - clearB;
+  const color = road.color;
+  const at = (t: number): [number, number] => [x1 + ux * t, y1 + uy * t];
+
+  if (road.pattern === "solid") {
+    const [x, y] = at(clearA + usable / 2);
+    rects.push({ x, y, len: usable, wid: 1.1 * scale, angle, color });
+    return { circles, rects };
+  }
+  const spacing =
+    (road.pattern === "dots" ? 2.6 : road.pattern === "squares" ? 3 : 3.2) *
+    scale;
+  const n = Math.max(1, Math.round(usable / spacing));
+  const step = usable / n;
+  // Chevrons all point the same general way (east, or south on a due-north line).
+  const flip = ux < 0 || (ux === 0 && uy < 0);
+  const dir = flip ? angle + Math.PI : angle;
+  for (let i = 0; i <= n; i++) {
+    if (road.pattern === "chevrons" && i === n) break;
+    const t =
+      road.pattern === "chevrons"
+        ? clearA + (i + 0.5) * step
+        : clearA + i * step;
+    const [x, y] = at(t);
+    if (road.pattern === "dots") circles.push({ x, y, r: 0.8 * scale, color });
+    else if (road.pattern === "squares")
+      rects.push({ x, y, len: 1.5 * scale, wid: 1.5 * scale, angle, color });
+    else {
+      const arm = 1.7 * scale;
+      // Tip sits ahead of the mark's center so the chevron is centered on it.
+      const tipX = x + Math.cos(dir) * arm * 0.35;
+      const tipY = y + Math.sin(dir) * arm * 0.35;
+      for (const side of [-1, 1]) {
+        const a = dir + Math.PI + side * CHEVRON_SPREAD;
+        rects.push({
+          x: tipX + (Math.cos(a) * arm) / 2,
+          y: tipY + (Math.sin(a) * arm) / 2,
+          len: arm,
+          wid: 0.65 * scale,
+          angle: a,
+          color,
+        });
+      }
+    }
+  }
+  return { circles, rects };
+}
+
 export function buildTrackMarks(board: Board = BOARD): {
   circles: CircleMark[];
   rects: RectMark[];
@@ -63,46 +134,9 @@ export function buildTrackMarks(board: Board = BOARD): {
   const circles: CircleMark[] = [];
   const rects: RectMark[] = [];
   for (const edge of board.edges) {
-    const road = board.railroadById[edge.railroad];
-    if (!road) continue;
-    const [x1, y1, x2, y2] = edgeSegment(board, edge);
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy);
-    // Leave room around dots and cities, but run straight through crossings.
-    const clearA = board.nodes[edge.a]?.crossing ? 0 : DOT_CLEAR;
-    const clearB = board.nodes[edge.b]?.crossing ? 0 : DOT_CLEAR;
-    if (len < clearA + clearB + 0.5) continue;
-    const ux = dx / len;
-    const uy = dy / len;
-    const angle = Math.atan2(dy, dx);
-    const usable = len - clearA - clearB;
-    const spacing =
-      road.style === "dots" ? 2.6 : road.style === "dashes" ? 3.8 : 3;
-    const n = Math.max(1, Math.round(usable / spacing));
-    const step = usable / n;
-    for (let i = 0; i <= n; i++) {
-      const t = clearA + i * step;
-      const x = x1 + ux * t;
-      const y = y1 + uy * t;
-      const color = road.color;
-      if (road.style === "dots") circles.push({ x, y, r: 0.8, color });
-      else if (road.style === "squares")
-        rects.push({ x, y, len: 1.5, wid: 1.5, angle, color });
-      else if (road.style === "dashes") {
-        if (i < n)
-          rects.push({
-            x: x + ux * step * 0.5,
-            y: y + uy * step * 0.5,
-            len: step * 0.62,
-            wid: 1,
-            angle,
-            color,
-          });
-      } else if (i % 2 === 0)
-        rects.push({ x, y, len: 2.2, wid: 1, angle, color });
-      else circles.push({ x, y, r: 0.7, color });
-    }
+    const m = edgeMarks(board, edge);
+    circles.push(...m.circles);
+    rects.push(...m.rects);
   }
   return { circles, rects };
 }

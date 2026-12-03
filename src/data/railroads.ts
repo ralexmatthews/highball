@@ -1,17 +1,14 @@
 // Historical American railroads, roughly as they stood in the mid-1950s. Routes follow each road's
 // main lines between board cities: ordered city-id waypoint lists where each consecutive pair is a
-// leg that gets mileposts generated in board.ts. Prices are derived, never typed here.
+// leg that gets mileposts generated in board.ts. Prices are the board game's own railroad prices.
 
 import type { City } from "./cities";
-
-export type LineStyle = "dots" | "dashes" | "squares" | "dashdot";
 
 export interface RailroadDef {
   id: string;
   code: string;
   name: string;
-  color: string;
-  style: LineStyle;
+  price: number;
   routes: readonly (readonly City[])[];
 }
 
@@ -21,8 +18,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "prr",
     code: "PA",
     name: "Pennsylvania Railroad",
-    color: "#8c2b24",
-    style: "squares",
+    price: 30_000,
     routes: [
       [
         "New York",
@@ -43,8 +39,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "nyc",
     code: "NYC",
     name: "New York Central",
-    color: "#4a5568",
-    style: "dashes",
+    price: 28_000,
     routes: [
       ["New York", "Albany", "Buffalo", "Cleveland", "Detroit", "Chicago"],
       ["Detroit", "Indianapolis", "St. Louis"],
@@ -55,8 +50,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "bo",
     code: "B&O",
     name: "Baltimore & Ohio",
-    color: "#1f4e9c",
-    style: "dots",
+    price: 24_000,
     routes: [
       [
         "Chicago",
@@ -73,16 +67,14 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "nh",
     code: "NYNH&H",
     name: "New York, New Haven & Hartford",
-    color: "#e53935",
-    style: "dashdot",
+    price: 4_000,
     routes: [["New York", "Boston"]],
   },
   {
     id: "bm",
     code: "B&M",
     name: "Boston & Maine",
-    color: "#1e88e5",
-    style: "dashes",
+    price: 4_000,
     routes: [
       ["Portland, ME", "Boston"],
       ["Albany", "Boston"],
@@ -93,8 +85,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "co",
     code: "C&O",
     name: "Chesapeake & Ohio",
-    color: "#d4a017",
-    style: "dashes",
+    price: 20_000,
     routes: [
       ["Chicago", "Cincinnati", "Richmond"],
       ["Louisville", "Richmond"],
@@ -105,8 +96,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "nw",
     code: "N&W",
     name: "Norfolk & Western",
-    color: "#2b2b2b",
-    style: "dots",
+    price: 12_000,
     routes: [
       ["Cincinnati", "Norfolk"],
       ["Columbus", "Norfolk"],
@@ -116,16 +106,14 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "rfp",
     code: "RF&P",
     name: "Richmond, Fredericksburg & Potomac",
-    color: "#5d4037",
-    style: "dashes",
+    price: 4_000,
     routes: [["Washington", "Richmond"]],
   },
   {
     id: "sou",
     code: "SOU",
     name: "Southern Railway",
-    color: "#2e7d32",
-    style: "dashes",
+    price: 20_000,
     routes: [
       ["Washington", "Charlotte", "Atlanta", "Birmingham", "New Orleans"],
       ["Memphis", "Chattanooga", "Atlanta"],
@@ -137,8 +125,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "acl",
     code: "ACL",
     name: "Atlantic Coast Line",
-    color: "#7b1fa2",
-    style: "squares",
+    price: 12_000,
     routes: [
       ["Richmond", "Charleston", "Jacksonville", "Tampa"],
       ["Birmingham", "Atlanta", "Jacksonville"],
@@ -148,8 +135,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "sal",
     code: "SAL",
     name: "Seaboard Air Line",
-    color: "#ef6c00",
-    style: "dashes",
+    price: 14_000,
     routes: [
       ["Richmond", "Jacksonville", "Tampa", "Miami"],
       ["Richmond", "Atlanta", "Birmingham"],
@@ -159,8 +145,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "ln",
     code: "L&N",
     name: "Louisville & Nashville",
-    color: "#1565c0",
-    style: "dashes",
+    price: 18_000,
     routes: [
       [
         "Cincinnati",
@@ -180,8 +165,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "ic",
     code: "IC",
     name: "Illinois Central",
-    color: "#558b2f",
-    style: "squares",
+    price: 14_000,
     routes: [
       ["Chicago", "Memphis", "New Orleans"],
       ["St. Louis", "Memphis"],
@@ -193,8 +177,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "gmo",
     code: "GM&O",
     name: "Gulf, Mobile & Ohio",
-    color: "#a31545",
-    style: "dashdot",
+    price: 12_000,
     routes: [
       ["Chicago", "St. Louis", "Mobile"],
       ["Chicago", "Kansas City"],
@@ -204,8 +187,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "cbq",
     code: "CB&Q",
     name: "Chicago, Burlington & Quincy",
-    color: "#6d4c41",
-    style: "squares",
+    price: 20_000,
     routes: [
       ["Billings", "Casper", "Denver", "Pueblo", "Fort Worth"],
       ["Casper", "Omaha", "Chicago"],
@@ -217,8 +199,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "cnw",
     code: "C&NW",
     name: "Chicago & North Western",
-    color: "#33691e",
-    style: "dots",
+    price: 14_000,
     routes: [
       ["Chicago", "Omaha", "Casper"],
       ["Chicago", "Milwaukee", "Minneapolis", "Omaha"],
@@ -230,8 +211,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "milw",
     code: "CMStP&P",
     name: "Milwaukee Road",
-    color: "#e64a19",
-    style: "dashes",
+    price: 18_000,
     routes: [
       ["Chicago", "Milwaukee", "Minneapolis", "Butte", "Spokane", "Seattle"],
     ],
@@ -240,8 +220,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "ri",
     code: "CRI&P",
     name: "Rock Island",
-    color: "#b71c1c",
-    style: "dots",
+    price: 29_000,
     routes: [
       ["Chicago", "Des Moines", "Omaha", "Denver"],
       [
@@ -261,8 +240,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "mp",
     code: "MP",
     name: "Missouri Pacific",
-    color: "#283593",
-    style: "dots",
+    price: 21_000,
     routes: [
       ["St. Louis", "Kansas City", "Pueblo"],
       ["St. Louis", "Little Rock", "Houston"],
@@ -274,16 +252,14 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "tp",
     code: "T&P",
     name: "Texas & Pacific",
-    color: "#6a1b9a",
-    style: "dashes",
+    price: 10_000,
     routes: [["El Paso", "Fort Worth", "Dallas", "Shreveport", "New Orleans"]],
   },
   {
     id: "slsf",
     code: "SLSF",
     name: "St. Louis–San Francisco",
-    color: "#00897b",
-    style: "dots",
+    price: 19_000,
     routes: [
       ["St. Louis", "Oklahoma City"],
       ["St. Louis", "Dallas"],
@@ -296,8 +272,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "atsf",
     code: "AT&SF",
     name: "Atchison, Topeka & Santa Fe",
-    color: "#0d47a1",
-    style: "dashdot",
+    price: 40_000,
     routes: [
       ["Chicago", "Kansas City", "Pueblo", "Los Angeles", "San Diego"],
       ["Kansas City", "Oklahoma City", "Fort Worth", "Houston"],
@@ -311,8 +286,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "up",
     code: "UP",
     name: "Union Pacific",
-    color: "#e0b000",
-    style: "squares",
+    price: 40_000,
     routes: [
       ["Portland, OR", "Pocatello", "Salt Lake City", "Denver", "Omaha"],
       ["Butte", "Pocatello"],
@@ -324,8 +298,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "sp",
     code: "SP",
     name: "Southern Pacific",
-    color: "#e8590c",
-    style: "dots",
+    price: 42_000,
     routes: [
       ["Portland, OR", "Sacramento", "Reno", "Salt Lake City"],
       ["Sacramento", "Oakland", "San Francisco"],
@@ -346,16 +319,14 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "wp",
     code: "WP",
     name: "Western Pacific",
-    color: "#78909c",
-    style: "dashes",
+    price: 8_000,
     routes: [["Oakland", "Sacramento", "Salt Lake City"]],
   },
   {
     id: "drgw",
     code: "D&RGW",
     name: "Denver & Rio Grande Western",
-    color: "#212121",
-    style: "dashes",
+    price: 6_000,
     routes: [
       ["Salt Lake City", "Denver", "Pueblo"],
       ["Salt Lake City", "Pueblo"],
@@ -365,8 +336,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "gn",
     code: "GN",
     name: "Great Northern",
-    color: "#00695c",
-    style: "dashes",
+    price: 17_000,
     routes: [
       ["Seattle", "Spokane", "Fargo", "Minneapolis", "St. Paul"],
       ["Spokane", "Portland, OR"],
@@ -377,8 +347,7 @@ export const RAILROADS: readonly RailroadDef[] = [
     id: "np",
     code: "NP",
     name: "Northern Pacific",
-    color: "#d32f2f",
-    style: "squares",
+    price: 14_000,
     routes: [
       [
         "Portland, OR",

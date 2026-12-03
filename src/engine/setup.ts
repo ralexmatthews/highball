@@ -12,7 +12,6 @@ export function freshTurn(p: Player): TurnState {
     usedEdges: [],
     path: p.at === null ? [] : [p.at],
     usage: [],
-    paid: {},
     trainAtStart: p.train,
     white: null,
     red: null,
@@ -44,6 +43,8 @@ export function createGame(options: GameOptions): GameState {
     declared: false,
     declaredFrom: null,
     established: null,
+    tripOwed: {},
+    tripPaid: {},
     out: false,
   }));
   const first = players[0];

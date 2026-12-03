@@ -105,22 +105,20 @@ export function stepRate(
   return full;
 }
 
-// Fees owed so far this turn per payee (the highest rate used for each), minus what was paid.
+// Fees run up so far this trip, per payee, less what's been paid. Players who went out are owed
+// nothing.
 export function feesOwed(state: GameState): { to: Payee; amount: number }[] {
-  const max = new Map<Payee, number>();
-  for (const u of state.turn.usage) {
-    if (u.payee === null || u.rate <= 0) continue;
-    max.set(u.payee, Math.max(max.get(u.payee) ?? 0, u.rate));
-  }
+  const p = currentPlayer(state);
   const out: { to: Payee; amount: number }[] = [];
-  for (const [to, amount] of max) {
-    const due = amount - (state.turn.paid[to] ?? 0);
+  for (const [to, amount] of Object.entries(p.tripOwed)) {
+    if (to !== "bank" && state.players.find((q) => q.id === to)?.out) continue;
+    const due = amount - (p.tripPaid[to] ?? 0);
     if (due > 0) out.push({ to, amount: due });
   }
   return out;
 }
 
-// Extra fee the player would owe for taking this step now (0 if already covered this turn).
+// Extra fee the player would run up by taking this step now (0 if already covered this trip).
 export function stepExtraFee(
   state: GameState,
   playerId: PlayerId,
@@ -128,9 +126,7 @@ export function stepExtraFee(
 ): { payee: Payee | null; extra: number } {
   const { payee, rate } = stepRate(state, playerId, edgeId);
   if (payee === null) return { payee, extra: 0 };
-  let covered = state.turn.paid[payee] ?? 0;
-  for (const u of state.turn.usage)
-    if (u.payee === payee) covered = Math.max(covered, u.rate);
+  const covered = getPlayer(state, playerId).tripOwed[payee] ?? 0;
   return { payee, extra: Math.max(0, rate - covered) };
 }
 
@@ -225,7 +221,8 @@ export function planRoute(
     let v = edgePenalty.get(railroad);
     if (v === undefined) {
       const { payee, rate } = fullRate(state, playerId, railroad);
-      v = payee === null ? 0 : (rate / 1000) * feeWeight * 0.25;
+      const owed = payee === null ? 0 : rate - (p.tripOwed[payee] ?? 0);
+      v = owed <= 0 ? 0 : (owed / 1000) * feeWeight * 0.25;
       edgePenalty.set(railroad, v);
     }
     return v;

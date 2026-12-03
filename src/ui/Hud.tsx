@@ -13,6 +13,7 @@ import { useGame } from "../store/gameStore.ts";
 import { ActionPanel } from "./ActionPanel.tsx";
 import { money, shortMoney } from "./format.ts";
 import { TokenIcon } from "./TokenIcon.tsx";
+import { RoadSwatch } from "./RoadSwatch.tsx";
 
 function PlayerStrip({ game }: { game: GameState }) {
   const setSheet = useGame((s) => s.setSheet);
@@ -90,7 +91,7 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
   return (
     <div className="road-card" role="dialog" aria-label={r.name}>
       <div className="road-card-head" style={{ borderColor: r.color }}>
-        <span className="road-chip" style={{ background: r.color }} />
+        <RoadSwatch road={r} />
         <span className="road-card-title">
           <b>{r.name}</b>
           <span className="road-card-code">{r.code}</span>
@@ -122,7 +123,7 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
             <dd>
               {fee.payee === null
                 ? "Free (yours)"
-                : `${money(fee.rate)} per turn to ${payee ? payee.name : "the bank"}`}
+                : `${money(fee.rate)} per trip to ${payee ? payee.name : "the bank"}`}
             </dd>
           </>
         )}
@@ -164,8 +165,7 @@ function RailroadsSheet({ game }: { game: GameState }) {
                 }}
               >
                 <td>
-                  <span className="road-chip" style={{ background: r.color }} />{" "}
-                  {r.code}
+                  <RoadSwatch road={r} /> {r.code}
                 </td>
                 <td>{r.name}</td>
                 <td>{money(r.price)}</td>
@@ -227,10 +227,7 @@ function PlayersSheet({ game }: { game: GameState }) {
                   const r = getRailroad(rid);
                   return (
                     <span key={rid} className="pill" title={r.name}>
-                      <span
-                        className="road-chip"
-                        style={{ background: r.color }}
-                      />
+                      <RoadSwatch road={r} />
                       {r.code}
                     </span>
                   );
@@ -418,6 +415,8 @@ export function Hud() {
   const setSheet = useGame((s) => s.setSheet);
   const showOwnership = useGame((s) => s.showOwnership);
   const toggleOwnership = useGame((s) => s.toggleOwnership);
+  const showMyNetwork = useGame((s) => s.showMyNetwork);
+  const toggleMyNetwork = useGame((s) => s.toggleMyNetwork);
   const requestFocus = useGame((s) => s.requestFocus);
   const selectedRailroad = useGame((s) => s.selectedRailroad);
   if (!game) return null;
@@ -446,6 +445,13 @@ export function Hud() {
           onClick={toggleOwnership}
         >
           Owners
+        </button>
+        <button
+          type="button"
+          className={`tool ${showMyNetwork ? "on" : ""}`}
+          onClick={toggleMyNetwork}
+        >
+          My lines
         </button>
         <button type="button" className="tool" onClick={() => setSheet("log")}>
           Log

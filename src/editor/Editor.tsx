@@ -9,7 +9,7 @@ import {
 import statesUrl from "us-atlas/states-albers-10m.json?url";
 import { CITIES, TWIN_CITIES } from "../data/cities.ts";
 import { project } from "../data/geo.ts";
-import { RAILROADS } from "../data/railroads.ts";
+import { BOARD } from "../data/board.ts";
 import {
   formatTrack,
   type DotKind,
@@ -73,7 +73,8 @@ function reviewPoints(t: TrackData, kind: ReviewKind): [number, number][] {
   });
 }
 
-const ROAD = new Map(RAILROADS.map((r) => [r.id, r]));
+// Colors come from the saved track, so they update after the next reload.
+const ROAD = new Map(BOARD.railroads.map((r) => [r.id, r]));
 const BOARD_W = BOARD_MAX_X - BOARD_MIN_X;
 const BOARD_H = BOARD_MAX_Y - BOARD_MIN_Y;
 const SNAP_PX = 9;
@@ -743,7 +744,7 @@ export function Editor() {
           </div>
         )}
         <ul className="roads">
-          {RAILROADS.map((r) => (
+          {BOARD.railroads.map((r) => (
             <li key={r.id}>
               <button
                 type="button"

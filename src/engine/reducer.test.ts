@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOARD, getRailroad, nodeOfCity } from "../data/board.ts";
-import { getCity, type City } from "../data/cities.ts";
+import type { City } from "../data/cities.ts";
 import type { RegionId } from "../data/regions.ts";
 import {
   CITY_TABLES,
@@ -17,9 +17,15 @@ import {
   STARTING_CASH,
   SUPERCHIEF_PRICE,
 } from "./constants.ts";
-import { actor, canDeclare, legalSteps, payout } from "./queries.ts";
-import { apply } from "./reducer.ts";
-import { createGame } from "./setup.ts";
+import {
+  actor,
+  canDeclare,
+  legalSteps,
+  payout,
+  stepExtraFee,
+} from "./queries.ts";
+import { apply, upgradeSave } from "./reducer.ts";
+import { createGame, freshTurn } from "./setup.ts";
 import {
   legEdges,
   midGame,
@@ -99,28 +105,43 @@ describe("setup", () => {
     ).toThrow(/Colors/);
   });
 
-  it("rolls a home region then lets the player choose a free city in it", () => {
-    let s = withDice(newGame(2), regionDice("North Central"));
+  it("rolls a home region then a home city in it, like a destination", () => {
+    let s = withDice(newGame(2), [
+      ...regionDice("North Central"),
+      ...cityDice("North Central", "Chicago"),
+    ]);
     s = must(s, { type: "rollHomeRegion", player: P0 });
     expect(s.phase).toEqual({ kind: "homeCity", region: "North Central" });
-    expect(
-      apply(s, { type: "chooseHome", player: P0, city: "Boston" }).error,
-    ).toMatch(/not in/);
-    s = must(s, { type: "chooseHome", player: P0, city: "Chicago" });
+    s = must(s, { type: "rollHomeCity", player: P0 });
     expect(s.players[0]!.home).toBe("Chicago");
     expect(s.players[0]!.at).toBe(nodeOfCity("Chicago"));
+    expect(s.lastRoll?.kind).toBe("homeCity");
     // Destination is rolled in the same first turn.
     expect(s.phase.kind).toBe("startTrip");
   });
 
-  it("won't let two players share a home city", () => {
+  it("rerolls a home city that is already someone's home", () => {
     let s = newGame(2);
     s.players[1]!.home = "Chicago";
-    s = withDice(s, regionDice("North Central"));
+    s = withDice(s, [
+      ...regionDice("North Central"),
+      ...cityDice("North Central", "Chicago"),
+    ]);
     s = must(s, { type: "rollHomeRegion", player: P0 });
-    expect(
-      apply(s, { type: "chooseHome", player: P0, city: "Chicago" }).error,
-    ).toMatch(/already/);
+    s = must(s, { type: "rollHomeCity", player: P0 });
+    expect(s.players[0]!.home).toBeNull();
+    expect(s.phase).toEqual({ kind: "homeCity", region: "North Central" });
+    s = withDice(s, cityDice("North Central", "Detroit"));
+    s = must(s, { type: "rollHomeCity", player: P0 });
+    expect(s.players[0]!.home).toBe("Detroit");
+    expect(s.phase.kind).toBe("startTrip");
+  });
+
+  it("only rolls a home city after the home region", () => {
+    const s = newGame(2);
+    expect(apply(s, { type: "rollHomeCity", player: P0 }).error).toMatch(
+      /Not time/,
+    );
   });
 
   it("rejects actions from the wrong player", () => {
@@ -169,7 +190,7 @@ describe("destinations", () => {
 });
 
 describe("movement", () => {
-  it("moves exactly the roll, then charges the bank once and ends the turn", () => {
+  it("moves exactly the roll, runs up the bank fee and ends the turn without paying yet", () => {
     // Chicago → St. Louis on GM&O, heading for New Orleans.
     let s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
     const route = legEdges("Chicago", "St. Louis", "gmo");
@@ -179,7 +200,8 @@ describe("movement", () => {
     expect(s.turn.movesLeft).toBe(roll);
     s = walk(s, moves(route, roll));
     expect(s.current).toBe(1);
-    expect(s.players[0]!.cash).toBe(STARTING_CASH - BANK_FEE);
+    expect(s.players[0]!.cash).toBe(STARTING_CASH);
+    expect(s.players[0]!.tripOwed).toEqual({ bank: BANK_FEE });
   });
 
   it("stops on arrival, pays the payoff and offers a purchase", () => {
@@ -315,16 +337,28 @@ describe("user fees", () => {
 
   it("is free on your own railroad", () => {
     const s = rideChicagoStLouis((g) => (g.owners["gmo"] = P0));
-    expect(s.players[0]!.cash).toBe(STARTING_CASH);
+    expect(s.players[0]!.tripOwed).toEqual({});
   });
 
-  it("pays another player's railroad", () => {
+  it("owes another player for their railroad, payable on arrival", () => {
     const s = rideChicagoStLouis((g) => (g.owners["gmo"] = P1));
-    expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE);
-    expect(s.players[1]!.cash).toBe(STARTING_CASH + FOREIGN_FEE);
+    expect(s.players[0]!.tripOwed).toEqual({ [P1]: FOREIGN_FEE });
+    expect(s.players[0]!.cash).toBe(STARTING_CASH);
+    expect(s.players[1]!.cash).toBe(STARTING_CASH);
   });
 
-  it("pays each owner only once per turn, plus the bank once", () => {
+  it("settles the trip's fees on arrival, after the payoff", () => {
+    let s = midGame(["Chicago", "Boston"], { destination: "St. Louis" });
+    s.players[0]!.cash = 0;
+    s = withDice(s, [6, 5]);
+    s = must(s, { type: "rollMove", player: P0 });
+    s = walk(s, legEdges("Chicago", "St. Louis", "gmo"));
+    expect(s.phase.kind).toBe("purchase");
+    expect(s.players[0]!.cash).toBe(payout("Chicago", "St. Louis") - BANK_FEE);
+    expect(s.players[0]!.tripPaid).toEqual({ bank: BANK_FEE });
+  });
+
+  it("owes each owner only once, whichever of their lines you ride", () => {
     let s = midGame(["St. Louis", "Boston", "Miami"], {
       destination: "Denver",
     });
@@ -339,11 +373,10 @@ describe("user fees", () => {
     s = withDice(s, [n - 6 > 0 ? n - 6 : 1, n - 6 > 0 ? 6 : n - 1]);
     s = must(s, { type: "rollMove", player: P0 });
     s = walk(s, moves(route, n));
-    expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE);
-    expect(s.players[1]!.cash).toBe(STARTING_CASH + FOREIGN_FEE);
+    expect(s.players[0]!.tripOwed).toEqual({ [P1]: FOREIGN_FEE });
   });
 
-  it("pays the bank and each different owner", () => {
+  it("owes the bank and each different owner", () => {
     let s = midGame(["St. Louis", "Boston", "Miami"], {
       destination: "Denver",
     });
@@ -353,15 +386,20 @@ describe("user fees", () => {
     s = withDice(s, [moveCount(a), 1]);
     s = must(s, { type: "rollMove", player: P0 });
     s = walk(s, [...a, b[0]!]);
-    expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE - BANK_FEE);
+    expect(s.players[0]!.tripOwed).toEqual({
+      [P1]: FOREIGN_FEE,
+      bank: BANK_FEE,
+    });
     s = midGame(["St. Louis", "Boston", "Miami"], { destination: "Denver" });
     s.owners["mp"] = P1;
     s.owners["ri"] = P2;
     s = withDice(s, [moveCount(a), 1]);
     s = must(s, { type: "rollMove", player: P0 });
     s = walk(s, [...a, b[0]!]);
-    expect(s.players[0]!.cash).toBe(STARTING_CASH - 2 * FOREIGN_FEE);
-    expect(s.players[2]!.cash).toBe(STARTING_CASH + FOREIGN_FEE);
+    expect(s.players[0]!.tripOwed).toEqual({
+      [P1]: FOREIGN_FEE,
+      [P2]: FOREIGN_FEE,
+    });
   });
 
   it("charges $10,000 once every railroad has been sold, even after a sale back to the bank", () => {
@@ -385,7 +423,7 @@ describe("user fees", () => {
       g.owners["gmo"] = P1;
       g.allSoldOnce = true;
     });
-    expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE_ALL_SOLD);
+    expect(s.players[0]!.tripOwed).toEqual({ [P1]: FOREIGN_FEE_ALL_SOLD });
   });
 
   it("keeps an established train on the old rate while it stays on the line", () => {
@@ -407,7 +445,6 @@ describe("user fees", () => {
       ...s.turn,
       usedEdges: [],
       usage: [],
-      paid: {},
       establishedActive: true,
       movesLeft: 0,
     };
@@ -415,8 +452,65 @@ describe("user fees", () => {
     s = withDice(s, [1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
     s = walk(s, moves(route, 2, 2));
-    expect(s.players[0]!.cash).toBe(STARTING_CASH - BANK_FEE - BANK_FEE);
-    expect(s.players[1]!.cash).toBe(STARTING_CASH + BANK_FEE);
+    expect(s.players[0]!.tripOwed).toEqual({ bank: BANK_FEE, [P1]: BANK_FEE });
+  });
+
+  it("charges the bank and each owner once per trip, however many turns it takes", () => {
+    // Bank GM&O, then p1's MoPac, then p0's own Rock Island, two dots a turn.
+    let s = midGame(["Chicago", "Boston", "Miami"], {
+      destination: "Oklahoma City",
+    });
+    s.owners["mp"] = P1;
+    s.owners["ri"] = P0;
+    const route = [
+      ...legEdges("Chicago", "St. Louis", "gmo"),
+      ...legEdges("St. Louis", "Kansas City", "mp"),
+      ...kcToOklahomaCity(),
+    ];
+    let turns = 0;
+    for (let done = 0; s.players[0]!.destination !== null; done += 2) {
+      s.current = 0;
+      s.turn = freshTurn(s.players[0]!);
+      s.phase = { kind: "move" };
+      s = withDice(s, [1, 1]);
+      s = must(s, { type: "rollMove", player: P0 });
+      s = walk(s, moves(route, 2, done));
+      turns++;
+    }
+    expect(turns).toBeGreaterThan(4);
+    expect(s.players[0]!.cash).toBe(
+      STARTING_CASH +
+        payout("Chicago", "Oklahoma City") -
+        BANK_FEE -
+        FOREIGN_FEE,
+    );
+    expect(s.players[1]!.cash).toBe(STARTING_CASH + FOREIGN_FEE);
+  });
+
+  it("doesn't charge or quote a fee to an owner already owed this trip", () => {
+    const s = rideChicagoStLouis((g) => {
+      g.owners["gmo"] = P1;
+      g.players[0]!.tripOwed = { [P1]: FOREIGN_FEE };
+      expect(
+        stepExtraFee(g, P0, legEdges("Chicago", "St. Louis", "gmo")[0]!).extra,
+      ).toBe(0);
+    });
+    expect(s.players[0]!.tripOwed).toEqual({ [P1]: FOREIGN_FEE });
+  });
+
+  it("starts charging afresh when the next trip begins", () => {
+    let s = midGame(["Chicago", "Boston"]);
+    s.players[0]!.tripOwed = { [P1]: FOREIGN_FEE, bank: BANK_FEE };
+    s.players[0]!.tripPaid = { [P1]: FOREIGN_FEE, bank: BANK_FEE };
+    s = withDice(s, [
+      ...regionDice("South Central"),
+      ...cityDice("South Central", "New Orleans"),
+    ]);
+    s = must(s, { type: "rollRegion", player: P0 });
+    s = must(s, { type: "rollCity", player: P0 });
+    expect(s.players[0]!.destination).toBe("New Orleans");
+    expect(s.players[0]!.tripOwed).toEqual({});
+    expect(s.players[0]!.tripPaid).toEqual({});
   });
 
   it("loses establishment after riding another line", () => {
@@ -429,7 +523,7 @@ describe("user fees", () => {
     s = withDice(s, [1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
     s = walk(s, moves(legEdges("St. Louis", "Mobile", "gmo"), 2));
-    expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE);
+    expect(s.players[0]!.tripOwed).toEqual({ [P1]: FOREIGN_FEE });
   });
 });
 
@@ -488,16 +582,18 @@ describe("purchasing", () => {
 });
 
 describe("debt and auctions", () => {
+  // Arrives broke: the payoff doesn't cover the fee owed to p1.
+  const PAY = payout("Chicago", "St. Louis");
   function inDebt(withRailroad: boolean): GameState {
     let s = midGame(["Chicago", "Boston", "Miami"], {
-      destination: "New Orleans",
+      destination: "St. Louis",
     });
     s.owners["gmo"] = P1;
-    s.players[0]!.cash = 2_000;
-    if (withRailroad) s.owners["up"] = P0;
-    s = withDice(s, [1, 1]);
+    s.players[0]!.cash = 0;
+    if (withRailroad) s.owners["wp"] = P0;
+    s = withDice(s, [6, 5]);
     s = must(s, { type: "rollMove", player: P0 });
-    return walk(s, moves(legEdges("Chicago", "St. Louis", "gmo"), 2));
+    return walk(s, legEdges("Chicago", "St. Louis", "gmo"));
   }
 
   it("eliminates a player who has nothing to sell, bank covers creditors", () => {
@@ -513,20 +609,20 @@ describe("debt and auctions", () => {
     expect(
       apply(s, { type: "sellRailroad", player: P0, railroad: "gmo" }).error,
     ).toBeDefined();
-    s = must(s, { type: "sellRailroad", player: P0, railroad: "up" });
+    s = must(s, { type: "sellRailroad", player: P0, railroad: "wp" });
     expect(s.phase.kind).toBe("auction");
     expect(actor(s)).toBe(P1);
     s = must(s, { type: "passBid", player: P1 });
     s = must(s, { type: "passBid", player: P2 });
-    expect(s.owners["up"]).toBeNull();
-    const half = getRailroad("up").price / 2;
-    expect(s.players[0]!.cash).toBe(2_000 + half - FOREIGN_FEE);
-    expect(s.current).toBe(1);
+    expect(s.owners["wp"]).toBeNull();
+    const half = getRailroad("wp").price / 2;
+    expect(s.players[0]!.cash).toBe(PAY + half - FOREIGN_FEE);
+    expect(s.phase.kind).toBe("purchase");
   });
 
   it("runs an auction to the highest bidder", () => {
     let s = inDebt(true);
-    s = must(s, { type: "sellRailroad", player: P0, railroad: "up" });
+    s = must(s, { type: "sellRailroad", player: P0, railroad: "wp" });
     const ph = s.phase;
     if (ph.kind !== "auction") throw new Error("expected auction");
     expect(
@@ -540,9 +636,9 @@ describe("debt and auctions", () => {
     s = must(s, { type: "bid", player: P2, amount: ph.minBid + 1000 });
     expect(actor(s)).toBe(P1);
     s = must(s, { type: "passBid", player: P1 });
-    expect(s.owners["up"]).toBe(P2);
+    expect(s.owners["wp"]).toBe(P2);
     expect(s.players[2]!.cash).toBe(STARTING_CASH - ph.minBid - 1000);
-    expect(s.players[0]!.cash).toBe(2_000 + ph.minBid + 1000 - FOREIGN_FEE);
+    expect(s.players[0]!.cash).toBe(PAY + ph.minBid + 1000 - FOREIGN_FEE);
   });
 });
 
@@ -633,26 +729,54 @@ describe("declaring and winning", () => {
     );
   });
 
-  it("a declarer who falls below the amount is no longer declared", () => {
-    let s = richAt("Chicago", "New Orleans", 200_500);
+  it("a declarer whose fees on arrival leave them short doesn't win", () => {
+    let s = richAt("St. Louis", "Chicago", 200_500);
     s.players[0]!.declared = true;
     s.players[0]!.destination = "Seattle";
     s.phase = { kind: "move" };
-    s = withDice(s, [1, 1]);
+    s = withDice(s, [6, 5]);
     s = must(s, { type: "rollMove", player: P0 });
-    s = walk(s, moves(legEdges("Chicago", "St. Louis", "gmo"), 2));
+    s = walk(s, legEdges("St. Louis", "Chicago", "gmo"));
+    expect(s.winner).toBeNull();
     expect(s.players[0]!.declared).toBe(false);
+    expect(s.players[0]!.cash).toBe(200_500 - BANK_FEE);
   });
 
   it("ends when only one player is left", () => {
-    let s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
+    let s = midGame(["Chicago", "Boston"], { destination: "St. Louis" });
     s.owners["gmo"] = P1;
     s.players[0]!.cash = 0;
-    s = withDice(s, [1, 1]);
+    s = withDice(s, [6, 5]);
     s = must(s, { type: "rollMove", player: P0 });
-    s = walk(s, moves(legEdges("Chicago", "St. Louis", "gmo"), 2));
+    s = walk(s, legEdges("Chicago", "St. Louis", "gmo"));
     expect(s.phase.kind).toBe("gameOver");
     expect(s.winner).toBe(P1);
+  });
+});
+
+describe("old saves", () => {
+  it("moves a mid-trip end-of-turn debt onto the trip's bill and ends the turn", () => {
+    const s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
+    const p = s.players[0]!;
+    p.at = BOARD.edges[legEdges("Chicago", "St. Louis", "gmo")[0]!]!.b;
+    p.cash = 0;
+    s.owners["wp"] = P0;
+    s.phase = {
+      kind: "debt",
+      owed: [{ to: "bank", amount: BANK_FEE }],
+      resume: "endTurn",
+    };
+    for (const q of s.players) delete (q as Partial<typeof q>).tripOwed;
+    const up = upgradeSave(s);
+    expect(up.players[0]!.tripOwed).toEqual({ bank: BANK_FEE });
+    expect(up.players[0]!.cash).toBe(0);
+    expect(up.current).toBe(1);
+    expect(up.players[1]!.tripOwed).toEqual({});
+  });
+
+  it("leaves a current save alone", () => {
+    const s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
+    expect(upgradeSave(s)).toEqual(s);
   });
 });
 
@@ -661,12 +785,7 @@ describe("determinism", () => {
     const run = () => {
       let s = newGame(2, 99);
       s = must(s, { type: "rollHomeRegion", player: P0 });
-      const ph = s.phase;
-      if (ph.kind !== "homeCity") throw new Error("expected homeCity");
-      const city = BOARD.nodes.find(
-        (n) => n.city && getCity(n.city).region === ph.region,
-      )!.city!;
-      s = must(s, { type: "chooseHome", player: P0, city });
+      s = must(s, { type: "rollHomeCity", player: P0 });
       return must(s, { type: "rollRegion", player: P0 });
     };
     expect(run()).toEqual(run());
