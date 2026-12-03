@@ -20,7 +20,16 @@ import {
 import { actor, canDeclare, legalSteps, payout } from "./queries.ts";
 import { apply } from "./reducer.ts";
 import { createGame } from "./setup.ts";
-import { legEdges, midGame, must, newGame, rngFor, walk } from "./testUtils.ts";
+import {
+  legEdges,
+  midGame,
+  moveCount,
+  moves,
+  must,
+  newGame,
+  rngFor,
+  walk,
+} from "./testUtils.ts";
 import type { GameState } from "./types.ts";
 
 function slotFor<T extends string>(
@@ -164,11 +173,11 @@ describe("movement", () => {
     // Chicago → St. Louis on GM&O, heading for New Orleans.
     let s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
     const route = legEdges("Chicago", "St. Louis", "gmo");
-    const roll = Math.min(route.length, 5);
+    const roll = Math.min(moveCount(route), 5);
     s = withDice(s, [roll - 1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
     expect(s.turn.movesLeft).toBe(roll);
-    s = walk(s, route.slice(0, roll));
+    s = walk(s, moves(route, roll));
     expect(s.current).toBe(1);
     expect(s.players[0]!.cash).toBe(STARTING_CASH - BANK_FEE);
   });
@@ -199,25 +208,24 @@ describe("movement", () => {
   });
 
   it("enforces the once-per-turn rule per railroad link", () => {
-    const shared = BOARD.legs.find(
-      (l) => l.railroads.length >= 2 && l.nodes.length >= 3,
-    )!;
-    const [r1, r2] = shared.railroads as [string, string];
-    const startCity = BOARD.nodes[shared.nodes[0]!]!.city!;
-    const endCity = BOARD.nodes[shared.nodes[shared.nodes.length - 1]!]!.city!;
-    let s = midGame([startCity, "Boston"], {
-      destination: startCity === "Miami" ? "Seattle" : "Miami",
-    });
+    // Two railroads running the same pair of dots.
+    const byPair = new Map<string, number[]>();
+    for (const e of BOARD.edges) {
+      const key = `${Math.min(e.a, e.b)}-${Math.max(e.a, e.b)}`;
+      byPair.set(key, [...(byPair.get(key) ?? []), e.id]);
+    }
+    const [out, back] = [...byPair.values()].find((ids) => ids.length >= 2)!;
+    const start = BOARD.edges[out!]!.a;
+    let s = midGame(["Chicago", "Boston"], { destination: "Miami" });
+    s.players[0]!.at = start;
     s = withDice(s, [2, 1]);
     s = must(s, { type: "rollMove", player: P0 });
-    const out = legEdges(startCity, endCity, r1)[0]!;
-    s = must(s, { type: "step", player: P0, edge: out });
+    s = must(s, { type: "step", player: P0, edge: out! });
     expect(legalSteps(s)).not.toContain(out);
     // Same dots, other railroad: allowed.
-    const back = legEdges(startCity, endCity, r2)[0]!;
     expect(legalSteps(s)).toContain(back);
-    s = must(s, { type: "step", player: P0, edge: back });
-    expect(s.players[0]!.at).toBe(nodeOfCity(startCity));
+    s = must(s, { type: "step", player: P0, edge: back! });
+    expect(s.players[0]!.at).toBe(start);
   });
 });
 
@@ -257,13 +265,13 @@ describe("bonus turns", () => {
 
   it("moves the colored die after the normal roll", () => {
     let s = rollWith("superchief", [1, 2]);
-    const route = legEdges("Chicago", "St. Louis", "gmo");
-    s = walk(s, route.slice(0, 3));
+    const route = legEdges("Chicago", "Mobile", "gmo");
+    s = walk(s, moves(route, 3));
     expect(s.phase.kind).toBe("bonus");
     s = withDice(s, [2]);
     s = must(s, { type: "rollBonus", player: P0 });
     expect(s.turn.movesLeft).toBe(2);
-    s = walk(s, route.slice(3, 5));
+    s = walk(s, moves(route, 2, 3));
     expect(s.current).toBe(1);
   });
 
@@ -299,10 +307,10 @@ describe("user fees", () => {
     });
     setup(s);
     const route = legEdges("Chicago", "St. Louis", "gmo");
-    const n = steps ?? route.length;
+    const n = steps ?? moveCount(route);
     s = withDice(s, [n - 1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
-    return walk(s, route.slice(0, n));
+    return walk(s, moves(route, n));
   }
 
   it("is free on your own railroad", () => {
@@ -327,10 +335,10 @@ describe("user fees", () => {
       kcToOklahomaCity()[0]!,
       ...kcToOklahomaCity().slice(1),
     ];
-    const n = Math.min(route.length, 11);
+    const n = Math.min(moveCount(route), 11);
     s = withDice(s, [n - 6 > 0 ? n - 6 : 1, n - 6 > 0 ? 6 : n - 1]);
     s = must(s, { type: "rollMove", player: P0 });
-    s = walk(s, route.slice(0, n));
+    s = walk(s, moves(route, n));
     expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE);
     expect(s.players[1]!.cash).toBe(STARTING_CASH + FOREIGN_FEE);
   });
@@ -342,14 +350,14 @@ describe("user fees", () => {
     s.owners["mp"] = P1;
     const a = legEdges("St. Louis", "Kansas City", "mp");
     const b = kcToOklahomaCity();
-    s = withDice(s, [a.length, 1]);
+    s = withDice(s, [moveCount(a), 1]);
     s = must(s, { type: "rollMove", player: P0 });
     s = walk(s, [...a, b[0]!]);
     expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE - BANK_FEE);
     s = midGame(["St. Louis", "Boston", "Miami"], { destination: "Denver" });
     s.owners["mp"] = P1;
     s.owners["ri"] = P2;
-    s = withDice(s, [a.length, 1]);
+    s = withDice(s, [moveCount(a), 1]);
     s = must(s, { type: "rollMove", player: P0 });
     s = walk(s, [...a, b[0]!]);
     expect(s.players[0]!.cash).toBe(STARTING_CASH - 2 * FOREIGN_FEE);
@@ -381,12 +389,12 @@ describe("user fees", () => {
   });
 
   it("keeps an established train on the old rate while it stays on the line", () => {
-    const route = legEdges("Chicago", "St. Louis", "gmo");
+    const route = legEdges("Chicago", "Mobile", "gmo");
     // Turn 1: ride two dots of bank-owned GM&O.
     let s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
     s = withDice(s, [1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
-    s = walk(s, route.slice(0, 2));
+    s = walk(s, moves(route, 2));
     expect(s.players[0]!.established).toEqual({
       railroad: "gmo",
       rate: BANK_FEE,
@@ -406,7 +414,7 @@ describe("user fees", () => {
     s.phase = { kind: "move" };
     s = withDice(s, [1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
-    s = walk(s, route.slice(2, 4));
+    s = walk(s, moves(route, 2, 2));
     expect(s.players[0]!.cash).toBe(STARTING_CASH - BANK_FEE - BANK_FEE);
     expect(s.players[1]!.cash).toBe(STARTING_CASH + BANK_FEE);
   });
@@ -420,7 +428,7 @@ describe("user fees", () => {
     s.turn.establishedActive = true;
     s = withDice(s, [1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
-    s = walk(s, legEdges("St. Louis", "Mobile", "gmo").slice(0, 2));
+    s = walk(s, moves(legEdges("St. Louis", "Mobile", "gmo"), 2));
     expect(s.players[0]!.cash).toBe(STARTING_CASH - FOREIGN_FEE);
   });
 });
@@ -489,7 +497,7 @@ describe("debt and auctions", () => {
     if (withRailroad) s.owners["up"] = P0;
     s = withDice(s, [1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
-    return walk(s, legEdges("Chicago", "St. Louis", "gmo").slice(0, 2));
+    return walk(s, moves(legEdges("Chicago", "St. Louis", "gmo"), 2));
   }
 
   it("eliminates a player who has nothing to sell, bank covers creditors", () => {
@@ -603,7 +611,7 @@ describe("declaring and winning", () => {
     s.phase = { kind: "move" };
     s = withDice(s, [2, 1]);
     s = must(s, { type: "rollMove", player: P1 });
-    s = walk(s, route.slice(0, 2));
+    s = walk(s, moves(route, 2));
     expect(s.players[1]!.cash).toBe(STARTING_CASH + ROVER_PENALTY);
     expect(s.players[0]!.cash).toBe(250_000 - ROVER_PENALTY);
     expect(s.players[0]!.declared).toBe(false);
@@ -632,7 +640,7 @@ describe("declaring and winning", () => {
     s.phase = { kind: "move" };
     s = withDice(s, [1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
-    s = walk(s, legEdges("Chicago", "St. Louis", "gmo").slice(0, 2));
+    s = walk(s, moves(legEdges("Chicago", "St. Louis", "gmo"), 2));
     expect(s.players[0]!.declared).toBe(false);
   });
 
@@ -642,7 +650,7 @@ describe("declaring and winning", () => {
     s.players[0]!.cash = 0;
     s = withDice(s, [1, 1]);
     s = must(s, { type: "rollMove", player: P0 });
-    s = walk(s, legEdges("Chicago", "St. Louis", "gmo").slice(0, 2));
+    s = walk(s, moves(legEdges("Chicago", "St. Louis", "gmo"), 2));
     expect(s.phase.kind).toBe("gameOver");
     expect(s.winner).toBe(P1);
   });

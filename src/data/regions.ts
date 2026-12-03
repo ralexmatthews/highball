@@ -21,7 +21,7 @@ export const REGIONS = {
   "South East": {
     name: "South East" as const,
     // TN and AL are split with South Central (see notes); WV has no cities
-    states: ["VA", "WV", "NC", "SC", "GA", "FL", "TN", "AL"],
+    states: ["VA", "WV", "NC", "SC", "GA", "FL", "AL"],
     fill: "#bfe0a8",
   },
   "North Central": {
@@ -32,23 +32,23 @@ export const REGIONS = {
   "South Central": {
     name: "South Central" as const,
     // MS has no cities; kept here geographically
-    states: ["TX", "LA", "MS", "AR", "KY"],
+    states: ["TX", "LA", "MS", "AR", "KY", "TN"],
     fill: "#f6d29a",
   },
   Plains: {
     name: "Plains" as const,
     // MO is split with North Central (see notes); KS has no cities
-    states: ["ND", "NE", "KS", "IA", "MO", "MN", "OK", "CO"],
+    states: ["ND", "NE", "KS", "IA", "MO", "MN", "OK", "CO", "SD"],
     fill: "#b9bde9",
   },
   "North West": {
     name: "North West" as const,
-    states: ["WA", "OR", "ID", "MT", "WY", "UT", "SD"],
+    states: ["WA", "OR", "ID", "MT", "WY"],
     fill: "#f4e78c",
   },
   "South West": {
     name: "South West" as const,
-    states: ["CA", "NV", "AZ", "NM"],
+    states: ["CA", "NV", "AZ", "NM", "UT"],
     fill: "#f5bf8a",
   },
 } satisfies Record<string, { name: string; states: string[]; fill: string }>;

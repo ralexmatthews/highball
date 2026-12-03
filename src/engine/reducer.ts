@@ -11,6 +11,7 @@ import { CITY_TABLES, lookup, REGION_TABLE } from "../data/tables.ts";
 import { AUCTION_INCREMENT, ROVER_PENALTY } from "./constants.ts";
 import {
   activePlayers,
+  atHome,
   auctionMinBid,
   canBuyRailroad,
   canBuyTrain,
@@ -394,7 +395,7 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
     if (!canDeclare(s, p.id)) fail("You cannot declare now");
     const here = cityOfPlayer(p);
     if (here === null) fail("Not in a city");
-    if (here === p.home) {
+    if (atHome(p)) {
       s.winner = p.id;
       s.phase = { kind: "gameOver" };
       log(
@@ -453,7 +454,8 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
     const city = lookup(CITY_TABLES[region], r.parity, r.sum);
     recordRoll(s, p, "city", r.white, r.red);
     const here = cityOfPlayer(p);
-    if (city === here) {
+    // Rolling the city you're in, or its twin on the same dot, loses the turn.
+    if (nodeOfCity(city) === p.at) {
       log(
         s,
         "roll",
@@ -527,7 +529,8 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
       payee: rate.payee,
       rate: rate.rate,
     });
-    t.movesLeft--;
+    // Passing through a crossing is free; the move is spent on the dot after it.
+    if (!BOARD.nodes[p.at]?.crossing) t.movesLeft--;
 
     for (const q of s.players) {
       if (q.id === p.id || q.out || !q.declared || q.at !== p.at) continue;

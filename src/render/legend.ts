@@ -1,4 +1,4 @@
-import { BOARD } from "../data/board.ts";
+import { RAILROADS } from "../data/railroads.ts";
 import { BOARD_MAX_X, BOARD_MIN_X } from "./coords.ts";
 
 export interface LegendCell {
@@ -14,7 +14,7 @@ const ROW_H = 22;
 
 // Railroad cards along the bottom border, in map units.
 export function legendCells(): LegendCell[] {
-  const roads = BOARD.railroads;
+  const roads = RAILROADS;
   const perRow = Math.ceil(roads.length / 2);
   const colW = (BOARD_MAX_X - BOARD_MIN_X - 40) / perRow;
   return roads.map((r, i) => ({

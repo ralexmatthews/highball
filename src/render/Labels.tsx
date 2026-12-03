@@ -6,7 +6,7 @@ import {
   DoubleSide,
   SRGBColorSpace,
 } from "three";
-import { BOARD, nodeOfCity } from "../data/board.ts";
+import { BOARD } from "../data/board.ts";
 import { CITIES } from "../data/cities.ts";
 import {
   BOARD_MAX_X,
@@ -72,14 +72,15 @@ export function Labels() {
     const squares: { x: number; y: number; half: number }[] = [];
     CITIES.forEach((c, i) => {
       const s = slots[i];
-      const node = BOARD.nodes[nodeOfCity(c.name)];
+      const node = BOARD.cityPos[c.name];
       if (!s || !node) return;
+      const [nx, ny] = node;
       const half = CITY_SIZE[c.weight] / 2;
-      squares.push({ x: node.x, y: node.y, half });
+      squares.push({ x: nx, y: ny, half });
       items.push({
         id: c.name,
-        x: node.x,
-        y: node.y,
+        x: nx,
+        y: ny,
         half: half + 0.8,
         w: (s.w / rowH) * LABEL_H,
         h: LABEL_H,

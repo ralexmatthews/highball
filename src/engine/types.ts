@@ -139,6 +139,8 @@ export interface LogEntry {
 
 export interface GameState {
   version: number;
+  // Board.signature the game was started on; node and edge ids only mean something on that track.
+  board: string;
   seed: number;
   rng: RngState;
   options: GameOptions;

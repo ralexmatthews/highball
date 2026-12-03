@@ -1,7 +1,7 @@
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { Group } from "three";
-import { BOARD, getEdge, nodeOfCity, otherEnd } from "../data/board.ts";
+import { BOARD, cityPoint, getEdge, otherEnd } from "../data/board.ts";
 import { citiesInRegion } from "../data/cities.ts";
 import {
   actor,
@@ -124,9 +124,7 @@ function HomeChoices({ game, player }: { game: GameState; player: string }) {
   return (
     <group>
       {cities.map((c) => {
-        const node = BOARD.nodes[nodeOfCity(c.name)];
-        if (!node) return null;
-        const [x, z] = toWorld(node.x, node.y);
+        const [x, z] = toWorld(...cityPoint(c.name));
         return (
           <group key={c.name} position={[x, LAYER.highlight, z]}>
             <Pulse>

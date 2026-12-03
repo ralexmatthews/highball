@@ -83,6 +83,13 @@ export type CityObject = CityDef & { region: RegionId };
 
 export type City = (typeof CITIES)[number]["name"];
 
+// Each pair counts as one dot for movement but stays two cities for destinations and payoffs.
+// The first city of a pair holds the shared dot.
+export const TWIN_CITIES: readonly (readonly [City, City])[] = [
+  ["Minneapolis", "St. Paul"],
+  ["San Francisco", "Oakland"],
+];
+
 export const CITY_BY_NAME: Readonly<Record<City, CityObject>> =
   Object.fromEntries(CITIES.map((c) => [c.name, c])) as Record<
     City,

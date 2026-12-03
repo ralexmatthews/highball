@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { CanvasTexture, Group, SRGBColorSpace, Vector3 } from "three";
-import { BOARD, nodeOfCity } from "../data/board.ts";
+import { BOARD, cityPoint } from "../data/board.ts";
 import type { Player } from "../engine/index.ts";
 import { useGame } from "../store/gameStore.ts";
 import { PLAYER_HEX } from "./colors.ts";
@@ -110,7 +110,7 @@ function Disc({
   offset: [number, number];
   height: number;
 }) {
-  const [x, z] = nodeWorld(nodeOfCity(city));
+  const [x, z] = toWorld(...cityPoint(city));
   return (
     <mesh
       position={[x + offset[0], height / 2, z + offset[1]]}
@@ -124,7 +124,7 @@ function Disc({
 }
 
 function HomeRing({ city, color }: { city: string; color: string }) {
-  const [x, z] = nodeWorld(nodeOfCity(city));
+  const [x, z] = toWorld(...cityPoint(city));
   return (
     <mesh position={[x, 0.004, z]} rotation-x={-Math.PI / 2}>
       <ringGeometry args={[0.055, 0.075, 32]} />

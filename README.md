@@ -57,9 +57,12 @@ human input / bot policy ──► Action ──► engine.apply(state, action) 
 - **Cities** have a name, lat/lon, a region, a size class (square size, railroad prices). They're projected with `geoAlbersUsa`, matching the pre-projected `us-atlas` state shapes, so cities sit on the map correctly.
 - **Railroads** are 34 historical roads of the mid-1950s (Pennsylvania, Santa Fe, Union Pacific, Southern, Katy, Cotton Belt, Florida East Coast and so on), each routed along its real main lines between board cities.
 - **Track** is a graph of milepost nodes. Each edge belongs to one railroad, and parallel edges between the same two nodes are allowed when two companies run the same corridor.
-- **Authoring:** each railroad is written as an ordered list of city/junction waypoints. A build step fills in mileposts along each leg based on distance. Legs between the same two waypoints share mileposts, so parallel lines line up.
+- **Authoring:** track is drawn by hand in the track editor (`pnpm editor`, or `/editor.html` on the dev server) and saved to `src/data/track.json`: dot positions plus each railroad's paths through dots and cities. Each link between neighbours in a path is one space. Railroads that share a dot can switch there. A **crossing** is a point where lines meet between dots: trains may switch there, but passing through costs no move.
+- **Twin cities** (Minneapolis–St. Paul, San Francisco–Oakland) share one dot for movement, as the rules say, but stay separate cities with their own squares, destinations and payoffs. Track drawn to either twin joins that dot.
+- **Fallback:** a railroad with no drawn track yet uses its city route from `railroads.ts`, with mileposts filled in along straight legs by distance. A railroad switches to its drawn track as soon as it has any.
+- **Saves** record the board's signature, so changing the track discards saves made on the old layout.
 - **Derived tables:** payouts come from a formula on shortest-path distance, railroad prices from track length and cities served. None are typed in by hand. The destination dice tables are the exception: they're transcribed from the board's charts.
-- Data validation tests check that the network is connected, every city is reachable, every railroad is contiguous, and every table covers every roll.
+- Data validation tests check that the network is connected, every city is reachable, every railroad is contiguous (including drawn track), and every table covers every roll.
 
 ## Game rules
 

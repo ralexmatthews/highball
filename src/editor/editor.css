@@ -1,0 +1,197 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font:
+    13px/1.4 -apple-system,
+    system-ui,
+    sans-serif;
+  color: #2b2118;
+  background: #3a2c20;
+}
+
+.editor {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  height: 100%;
+  position: relative;
+}
+
+.side {
+  background: #efe6cf;
+  border-right: 2px solid #8b5a2b;
+  padding: 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.side h1 {
+  font:
+    bold 20px Georgia,
+    serif;
+  color: #1f4e79;
+  margin: 0;
+}
+
+.status {
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #e2d6b8;
+}
+.status.saving {
+  background: #f5e2a8;
+}
+.status.error {
+  background: #f3b8b0;
+  color: #7a1a10;
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.side button {
+  font: inherit;
+  border: 1px solid #b39a72;
+  background: #f8f2e2;
+  border-radius: 6px;
+  padding: 3px 8px;
+  cursor: pointer;
+  color: inherit;
+}
+.side button.on {
+  background: #1f4e79;
+  border-color: #1f4e79;
+  color: #fff;
+}
+.side button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.counts {
+  font-size: 12px;
+  color: #6b5a44;
+}
+.warn {
+  color: #b3261e;
+  font-weight: 600;
+}
+
+.roads {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.roads button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 14px 54px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+.roads .chip {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+.roads .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.roads .n {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.help {
+  font-size: 12px;
+  color: #4a3b2a;
+}
+.help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.help ul {
+  padding-left: 16px;
+  margin: 6px 0 0;
+}
+
+.map {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #2a2018;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.map .city {
+  font-family: Georgia, serif;
+  font-weight: 600;
+  fill: #1a140e;
+  stroke: rgba(245, 238, 220, 0.9);
+  stroke-width: 0.25em;
+  paint-order: stroke;
+  pointer-events: none;
+}
+
+.hint {
+  position: absolute;
+  left: 312px;
+  bottom: 10px;
+  background: rgba(239, 230, 207, 0.92);
+  border: 1px solid #8b5a2b;
+  border-radius: 6px;
+  padding: 4px 10px;
+  pointer-events: none;
+}
+
+.side .warn-btn {
+  color: #b3261e;
+  border-color: #b3261e;
+  font-weight: 600;
+  padding: 0 6px;
+}
+.roads .warn {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+.review button {
+  text-align: left;
+}
+.review p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.review kbd {
+  border: 1px solid #bbb;
+  border-radius: 3px;
+  padding: 0 3px;
+  font-size: 11px;
+}

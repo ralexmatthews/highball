@@ -82,7 +82,7 @@ export function edgeBetween(a: number, b: number, railroad?: string): EdgeId {
   return e.id;
 }
 
-// Edges of one railroad along a leg from city a toward city b.
+// Shortest run of one railroad's edges from one city to another.
 export function legEdges(
   fromCity: string,
   toCity: string,
@@ -90,16 +90,65 @@ export function legEdges(
 ): EdgeId[] {
   const start = nodeOfCity(fromCity);
   const end = nodeOfCity(toCity);
-  const leg = BOARD.legs.find(
-    (l) =>
-      (l.nodes[0] === start && l.nodes[l.nodes.length - 1] === end) ||
-      (l.nodes[0] === end && l.nodes[l.nodes.length - 1] === start),
-  );
-  if (!leg) throw new Error(`No leg ${fromCity}-${toCity}`);
-  const nodes = leg.nodes[0] === start ? leg.nodes : [...leg.nodes].reverse();
+  const prev = new Map<number, EdgeId>();
+  const seen = new Set([start]);
+  const queue = [start];
+  while (queue.length && !seen.has(end)) {
+    const n = queue.shift()!;
+    for (const eid of BOARD.nodeEdges[n]!) {
+      const e = BOARD.edges[eid]!;
+      if (e.railroad !== railroad) continue;
+      const m = otherEnd(e, n);
+      if (seen.has(m)) continue;
+      seen.add(m);
+      prev.set(m, eid);
+      queue.push(m);
+    }
+  }
+  if (!seen.has(end))
+    throw new Error(`No ${railroad} track ${fromCity}-${toCity}`);
   const out: EdgeId[] = [];
-  for (let i = 0; i + 1 < nodes.length; i++)
-    out.push(edgeBetween(nodes[i]!, nodes[i + 1]!, railroad));
+  for (let n = end; n !== start;) {
+    const eid = prev.get(n)!;
+    out.push(eid);
+    n = otherEnd(BOARD.edges[eid]!, n);
+  }
+  return out.reverse();
+}
+
+// The node each step of a route moves onto.
+function enteredNodes(route: EdgeId[]): number[] {
+  return route.map((id, i) => {
+    const e = BOARD.edges[id]!;
+    const next = route[i + 1];
+    const prev = route[i - 1];
+    if (next !== undefined) {
+      const n = BOARD.edges[next]!;
+      return e.a === n.a || e.a === n.b ? e.a : e.b;
+    }
+    if (prev !== undefined) {
+      const q = BOARD.edges[prev]!;
+      return e.a === q.a || e.a === q.b ? e.b : e.a;
+    }
+    return BOARD.nodes[e.a]!.crossing ? e.a : e.b;
+  });
+}
+
+// Moves a route costs; passing through a crossing is free.
+export function moveCount(route: EdgeId[]): number {
+  return enteredNodes(route).filter((n) => !BOARD.nodes[n]!.crossing).length;
+}
+
+// The steps of a route that spend moves skip+1 through skip+n.
+export function moves(route: EdgeId[], n: number, skip = 0): EdgeId[] {
+  const entered = enteredNodes(route);
+  const out: EdgeId[] = [];
+  let spent = 0;
+  route.forEach((eid, i) => {
+    if (spent >= skip + n) return;
+    if (spent >= skip) out.push(eid);
+    if (!BOARD.nodes[entered[i]!]!.crossing) spent++;
+  });
   return out;
 }
 

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { BOARD } from "../data/board.ts";
 import {
   apply,
   createGame,
@@ -84,7 +85,9 @@ export function loadSave(): GameState | null {
   if (!raw) return null;
   try {
     const g = JSON.parse(raw) as GameState;
-    return g.version === STATE_VERSION && g.phase.kind !== "gameOver"
+    return g.version === STATE_VERSION &&
+      g.board === BOARD.signature &&
+      g.phase.kind !== "gameOver"
       ? g
       : null;
   } catch {

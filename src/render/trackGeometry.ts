@@ -26,11 +26,11 @@ export function edgeOffset(
 ): { nx: number; ny: number; off: number } {
   const leg = board.legs[edge.leg];
   if (!leg) return { nx: 0, ny: 0, off: 0 };
-  const a = board.nodes[leg.nodes[0] ?? 0];
-  const b = board.nodes[leg.nodes[leg.nodes.length - 1] ?? 0];
+  const a = leg.points[0];
+  const b = leg.points[leg.points.length - 1];
   if (!a || !b) return { nx: 0, ny: 0, off: 0 };
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
   const len = Math.hypot(dx, dy) || 1;
   const i = leg.railroads.indexOf(edge.railroad);
   const k = leg.railroads.length;
@@ -42,11 +42,13 @@ export function edgeSegment(
   board: Board,
   edge: BoardEdge,
 ): [number, number, number, number] {
-  const a = board.nodes[edge.a];
-  const b = board.nodes[edge.b];
-  if (!a || !b) return [0, 0, 0, 0];
   const { nx, ny, off } = edgeOffset(board, edge);
-  return [a.x + nx * off, a.y + ny * off, b.x + nx * off, b.y + ny * off];
+  return [
+    edge.ax + nx * off,
+    edge.ay + ny * off,
+    edge.bx + nx * off,
+    edge.by + ny * off,
+  ];
 }
 
 export function edgeMidpoint(board: Board, edge: BoardEdge): [number, number] {
@@ -67,17 +69,20 @@ export function buildTrackMarks(board: Board = BOARD): {
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.hypot(dx, dy);
-    if (len < DOT_CLEAR * 2 + 0.5) continue;
+    // Leave room around dots and cities, but run straight through crossings.
+    const clearA = board.nodes[edge.a]?.crossing ? 0 : DOT_CLEAR;
+    const clearB = board.nodes[edge.b]?.crossing ? 0 : DOT_CLEAR;
+    if (len < clearA + clearB + 0.5) continue;
     const ux = dx / len;
     const uy = dy / len;
     const angle = Math.atan2(dy, dx);
-    const usable = len - DOT_CLEAR * 2;
+    const usable = len - clearA - clearB;
     const spacing =
       road.style === "dots" ? 2.6 : road.style === "dashes" ? 3.8 : 3;
     const n = Math.max(1, Math.round(usable / spacing));
     const step = usable / n;
     for (let i = 0; i <= n; i++) {
-      const t = DOT_CLEAR + i * step;
+      const t = clearA + i * step;
       const x = x1 + ux * t;
       const y = y1 + uy * t;
       const color = road.color;

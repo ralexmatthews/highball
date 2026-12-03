@@ -46,8 +46,18 @@ export function targetCity(p: Player): City | null {
   return p.declared ? p.home : p.destination;
 }
 
+// The city a train is in. At a twin-city dot that's the twin the trip ended in (or home), since
+// payoffs differ between the two.
 export function cityOfPlayer(p: Player): City | null {
-  return p.at === null ? null : cityAt(p.at);
+  if (p.at === null) return null;
+  for (const c of [p.origin, p.home])
+    if (c !== null && nodeOfCity(c) === p.at) return c;
+  return cityAt(p.at);
+}
+
+// On the home dot, which for a twin city includes standing in its twin.
+export function atHome(p: Player): boolean {
+  return p.at !== null && p.home !== null && p.at === nodeOfCity(p.home);
 }
 
 export function regionOfPlayer(p: Player): RegionId | null {
@@ -145,7 +155,7 @@ export function canDeclare(state: GameState, playerId: PlayerId): boolean {
   const p = currentPlayer(state);
   if (p.id !== playerId || p.declared || p.home === null) return false;
   // Must be at a previous destination: i.e. finished at least one trip.
-  if (p.origin === null || cityOfPlayer(p) !== p.origin) return false;
+  if (p.origin === null || p.at !== nodeOfCity(p.origin)) return false;
   return p.cash >= state.options.declareAmount;
 }
 
@@ -242,7 +252,8 @@ export function planRoute(
       if (used.has(eid)) continue;
       const e = getEdge(eid);
       const v = otherEnd(e, u);
-      const cost = best + 1 + penaltyFor(e.railroad);
+      const step = BOARD.nodes[v]?.crossing ? 0 : 1;
+      const cost = best + step + penaltyFor(e.railroad);
       if (cost < (dist[v] as number)) {
         dist[v] = cost;
         prev[v] = eid;
@@ -266,24 +277,25 @@ export function targetNode(p: Player): NodeId | null {
   return c ? nodeOfCity(c) : null;
 }
 
-// The step to take without asking: the only legal one, or continuing along the same railroad between
-// cities (mid-leg dots are never real junctions). Null when the player has a real choice.
+// The step to take without asking: the only legal one, or carrying on along the same railroad when
+// the track only goes one way from here. Cities, junction dots and crossings, where the line could
+// go more than one place, always ask. Null when the player has a real choice.
 export function forcedStep(state: GameState): EdgeId | null {
   const legal = legalSteps(state);
   if (legal.length === 1) return legal[0] ?? null;
   if (legal.length === 0) return null;
   const p = currentPlayer(state);
-  if (p.at === null || cityAt(p.at) !== null) return null;
+  const at = p.at;
+  if (at === null || cityAt(at) !== null) return null;
   const lastUsed = state.turn.usedEdges[state.turn.usedEdges.length - 1];
   if (lastUsed === undefined) return null;
   const prev = getEdge(lastUsed);
-  const cameFrom = otherEnd(prev, p.at);
-  const same = legal.filter((e) => {
-    const edge = getEdge(e);
-    return (
-      edge.railroad === prev.railroad &&
-      otherEnd(edge, p.at as NodeId) !== cameFrom
-    );
-  });
-  return same.length === 1 ? (same[0] ?? null) : null;
+  const cameFrom = otherEnd(prev, at);
+  const onward = legal.filter((e) => otherEnd(getEdge(e), at) !== cameFrom);
+  const places = new Set(onward.map((e) => otherEnd(getEdge(e), at)));
+  if (places.size !== 1) return null;
+  // Parallel railroads to the same next dot: stay on the one we're riding.
+  const same = onward.filter((e) => getEdge(e).railroad === prev.railroad);
+  if (same.length === 1) return same[0] ?? null;
+  return onward.length === 1 ? (onward[0] ?? null) : null;
 }

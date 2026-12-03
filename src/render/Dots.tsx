@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { InstancedMesh, Object3D } from "three";
 import { BOARD } from "../data/board.ts";
-import { getCity } from "../data/cities.ts";
+import { CITIES } from "../data/cities.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
 import { circleGeo, CITY_SIZE, rectGeo } from "./shared.ts";
 
@@ -9,10 +9,18 @@ const dummy = new Object3D();
 
 export function Dots() {
   const mileposts = useMemo(
-    () => BOARD.nodes.filter((n) => n.city === null),
+    () => BOARD.nodes.filter((n) => n.city === null && !n.crossing),
     [],
   );
-  const cities = useMemo(() => BOARD.nodes.filter((n) => n.city !== null), []);
+  // Squares go at each city's own spot; twin cities share a node but not a square.
+  const cities = useMemo(
+    () =>
+      CITIES.map((c) => {
+        const [x, y] = BOARD.cityPos[c.name] ?? [0, 0];
+        return { x, y, size: CITY_SIZE[c.weight] };
+      }),
+    [],
+  );
   const dots = useRef<InstancedMesh>(null);
   const squares = useRef<InstancedMesh>(null);
 
@@ -33,7 +41,7 @@ export function Dots() {
     if (q) {
       cities.forEach((n, i) => {
         const [x, z] = toWorld(n.x, n.y);
-        const size = (n.city ? CITY_SIZE[getCity(n.city).weight] : 1) * S;
+        const size = n.size * S;
         dummy.position.set(x, LAYER.city, z);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(size, 1, size);

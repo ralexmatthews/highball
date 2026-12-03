@@ -1,6 +1,5 @@
 import { geoPath } from "d3-geo";
 import { feature, merge, mesh } from "topojson-client";
-import { BOARD } from "../data/board.ts";
 import {
   REGION_IDS,
   REGIONS,
@@ -13,6 +12,7 @@ import {
   BOARD_MIN_X,
   BOARD_MIN_Y,
 } from "./coords.ts";
+import { RAILROADS } from "../data/railroads.ts";
 import { FIPS_TO_POSTAL } from "./fips.ts";
 import { legendCells } from "./legend.ts";
 
@@ -224,7 +224,7 @@ function drawLegend(ctx: CanvasRenderingContext2D) {
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   for (const c of legendCells()) {
-    const r = BOARD.railroadById[c.railroad];
+    const r = RAILROADS.find((x) => x.id === c.railroad);
     if (!r) continue;
     ctx.fillStyle = "rgba(239,230,207,0.85)";
     ctx.fillRect(c.x, c.y, c.w, c.h);

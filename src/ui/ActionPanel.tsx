@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { getEdge, getRailroad, legEndCity, otherEnd } from "../data/board.ts";
+import { getEdge, getRailroad, heading, otherEnd } from "../data/board.ts";
 import { citiesInRegion, getCity, type City } from "../data/cities.ts";
 import { REGION_IDS, REGIONS } from "../data/regions.ts";
 import {
@@ -10,7 +10,7 @@ import {
   canBuyRailroad,
   canBuyTrain,
   canDeclare,
-  cityOfPlayer,
+  atHome,
   currentPlayer,
   EXPRESS_PRICE,
   feesOwed,
@@ -91,7 +91,7 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
             {steps.map((eid) => {
               const e = getEdge(eid);
               const road = getRailroad(e.railroad);
-              const toward = legEndCity(eid, p.at ?? otherEnd(e, e.a));
+              const toward = heading(eid, p.at ?? otherEnd(e, e.a));
               const fee = stepExtraFee(game, p.id, eid);
               const owner = game.owners[e.railroad];
               const ownerP = owner ? getPlayer(game, owner) : null;
@@ -116,7 +116,7 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
                   />
                   <span className="opt-stack">
                     <span className="opt-main">
-                      {road.code} → {cityName(toward)}
+                      {road.code} → {toward ?? "junction"}
                     </span>
                     <span
                       className="opt-sub"
@@ -337,9 +337,7 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
               className="btn gold"
               onClick={() => dispatch({ type: "declare", player: id })}
             >
-              {cityOfPlayer(p) === p.home
-                ? "Declare & win!"
-                : `Declare for ${cityName(p.home)}`}
+              {atHome(p) ? "Declare & win!" : `Declare for ${cityName(p.home)}`}
             </button>
           )}
           <button

@@ -50,6 +50,7 @@ export function createGame(options: GameOptions): GameState {
   if (!first) throw new Error("No players");
   return {
     version: STATE_VERSION,
+    board: BOARD.signature,
     seed: options.seed,
     rng: options.seed | 0,
     options,
