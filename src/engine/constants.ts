@@ -7,6 +7,9 @@ export const STARTING_CASH = 20_000;
 export const DEFAULT_DECLARE_AMOUNT = 200_000;
 export const DECLARE_OPTIONS = [100_000, 150_000, 200_000] as const;
 
+// Cash is secret until it reaches this share of the declare amount ($150,000 of $200,000).
+export const CASH_PUBLIC_FRACTION = 0.75;
+
 export const BANK_FEE = 1_000;
 export const FOREIGN_FEE = 5_000;
 export const FOREIGN_FEE_ALL_SOLD = 10_000;

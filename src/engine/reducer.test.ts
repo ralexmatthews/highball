@@ -18,6 +18,8 @@ import {
   SUPERCHIEF_PRICE,
 } from "./constants.ts";
 import {
+  cashThreshold,
+  cashVisible,
   actor,
   canDeclare,
   legalSteps,
@@ -219,6 +221,18 @@ describe("movement", () => {
     expect(legalSteps(s)).toEqual([]);
   });
 
+  it("skips the purchase when nothing is affordable", () => {
+    let s = midGame(["Chicago", "Boston"], { destination: "St. Louis" });
+    s.players[0]!.cash = BANK_FEE - payout("Chicago", "St. Louis");
+    s.players[0]!.train = "superchief";
+    s.turn.trainAtStart = "superchief";
+    s = withDice(s, [5, 6, 1]);
+    s = must(s, { type: "rollMove", player: P0 });
+    s = walk(s, legEdges("Chicago", "St. Louis", "gmo"));
+    expect(s.phase.kind).toBe("startTrip");
+    expect(s.turn.bonusAfterArrival).toBe(true);
+  });
+
   it("rejects edges that are not at the train", () => {
     let s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
     s = withDice(s, [2, 3]);
@@ -255,11 +269,12 @@ describe("bonus turns", () => {
   function rollWith(
     train: "freight" | "express" | "superchief",
     white: [number, number],
+    red = 4,
   ) {
     let s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
     s.players[0]!.train = train;
     s.turn.trainAtStart = train;
-    s = withDice(s, white);
+    s = withDice(s, [...white, red]);
     return must(s, { type: "rollMove", player: P0 });
   }
 
@@ -277,6 +292,14 @@ describe("bonus turns", () => {
     expect(rollWith("superchief", [1, 2]).turn.bonusDue).toBe(true);
   });
 
+  it("rolls the colored die with the white dice when a bonus is due", () => {
+    const s = rollWith("superchief", [1, 2], 5);
+    expect(s.turn.red).toBe(5);
+    expect(s.lastRoll?.white).toEqual([1, 2]);
+    expect(s.lastRoll?.red).toBe(5);
+    expect(rollWith("freight", [1, 2]).turn.red).toBeNull();
+  });
+
   it("uses the train owned at the start of the turn", () => {
     let s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
     s.players[0]!.train = "superchief";
@@ -286,22 +309,31 @@ describe("bonus turns", () => {
   });
 
   it("moves the colored die after the normal roll", () => {
-    let s = rollWith("superchief", [1, 2]);
+    let s = rollWith("superchief", [1, 2], 2);
     const route = legEdges("Chicago", "Mobile", "gmo");
     s = walk(s, moves(route, 3));
-    expect(s.phase.kind).toBe("bonus");
-    s = withDice(s, [2]);
-    s = must(s, { type: "rollBonus", player: P0 });
+    expect(s.phase.kind).toBe("moving");
+    expect(s.turn.bonusTaken).toBe(true);
     expect(s.turn.movesLeft).toBe(2);
     s = walk(s, moves(route, 2, 3));
     expect(s.current).toBe(1);
+  });
+
+  it("still takes a separate bonus roll in older saves", () => {
+    let s = rollWith("superchief", [1, 2], 2);
+    s.turn.red = null;
+    s = walk(s, moves(legEdges("Chicago", "Mobile", "gmo"), 3));
+    expect(s.phase.kind).toBe("bonus");
+    s = withDice(s, [3]);
+    s = must(s, { type: "rollBonus", player: P0 });
+    expect(s.turn.movesLeft).toBe(3);
   });
 
   it("starts the next trip with the bonus after arriving mid-turn", () => {
     let s = midGame(["Chicago", "Boston"], { destination: "St. Louis" });
     s.players[0]!.train = "superchief";
     s.turn.trainAtStart = "superchief";
-    s = withDice(s, [6, 5]);
+    s = withDice(s, [6, 5, 1]);
     s = must(s, { type: "rollMove", player: P0 });
     s = walk(s, legEdges("Chicago", "St. Louis", "gmo"));
     expect(s.phase.kind).toBe("purchase");
@@ -314,9 +346,7 @@ describe("bonus turns", () => {
     ]);
     s = must(s, { type: "rollRegion", player: P0 });
     s = must(s, { type: "rollCity", player: P0 });
-    expect(s.phase.kind).toBe("bonus");
-    s = withDice(s, [1]);
-    s = must(s, { type: "rollBonus", player: P0 });
+    expect(s.phase.kind).toBe("moving");
     expect(s.turn.movesLeft).toBe(1);
     expect(s.current).toBe(0);
   });
@@ -349,12 +379,14 @@ describe("user fees", () => {
 
   it("settles the trip's fees on arrival, after the payoff", () => {
     let s = midGame(["Chicago", "Boston"], { destination: "St. Louis" });
-    s.players[0]!.cash = 0;
+    s.players[0]!.cash = EXPRESS_PRICE;
     s = withDice(s, [6, 5]);
     s = must(s, { type: "rollMove", player: P0 });
     s = walk(s, legEdges("Chicago", "St. Louis", "gmo"));
     expect(s.phase.kind).toBe("purchase");
-    expect(s.players[0]!.cash).toBe(payout("Chicago", "St. Louis") - BANK_FEE);
+    expect(s.players[0]!.cash).toBe(
+      EXPRESS_PRICE + payout("Chicago", "St. Louis") - BANK_FEE,
+    );
     expect(s.players[0]!.tripPaid).toEqual({ bank: BANK_FEE });
   });
 
@@ -558,7 +590,8 @@ describe("purchasing", () => {
     expect(
       apply(s, { type: "buyRailroad", player: P0, railroad: "atsf" }).error,
     ).toMatch(/not for sale/);
-    s = atPurchase(0);
+    s = atPurchase();
+    s.players[0]!.cash = 0;
     expect(
       apply(s, { type: "buyRailroad", player: P0, railroad: "atsf" }).error,
     ).toMatch(/cash/);
@@ -617,7 +650,8 @@ describe("debt and auctions", () => {
     expect(s.owners["wp"]).toBeNull();
     const half = getRailroad("wp").price / 2;
     expect(s.players[0]!.cash).toBe(PAY + half - FOREIGN_FEE);
-    expect(s.phase.kind).toBe("purchase");
+    // Nothing left to afford, so the purchase is skipped and the turn ends.
+    expect(s.current).toBe(1);
   });
 
   it("runs an auction to the highest bidder", () => {
@@ -789,5 +823,18 @@ describe("determinism", () => {
       return must(s, { type: "rollRegion", player: P0 });
     };
     expect(run()).toEqual(run());
+  });
+});
+
+describe("cash secrecy", () => {
+  it("hides other players' cash until it reaches the announce threshold", () => {
+    const s = midGame(["Chicago", "Boston"]);
+    const [me, other] = s.players;
+    expect(cashThreshold(s)).toBe(150_000);
+    expect(cashVisible(s, me!.id, me!)).toBe(true);
+    other!.cash = 149_500;
+    expect(cashVisible(s, me!.id, other!)).toBe(false);
+    other!.cash = 150_000;
+    expect(cashVisible(s, me!.id, other!)).toBe(true);
   });
 });

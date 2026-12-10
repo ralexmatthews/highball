@@ -13,6 +13,7 @@ import {
   activePlayers,
   atHome,
   auctionMinBid,
+  canBuyAnything,
   canBuyRailroad,
   canBuyTrain,
   canDeclare,
@@ -207,8 +208,14 @@ function resolveDebt(s: GameState, owed: Debt[], resume: Resume): boolean {
 }
 
 function resumeAfterDebt(s: GameState, resume: Resume) {
-  if (resume === "purchase") s.phase = { kind: "purchase" };
+  if (resume === "purchase") offerPurchase(s);
   else finishTurn(s);
+}
+
+// Skip the purchase step when there's nothing the player can afford.
+function offerPurchase(s: GameState) {
+  if (canBuyAnything(s, currentPlayer(s))) s.phase = { kind: "purchase" };
+  else afterPurchase(s);
 }
 
 function bankrupt(s: GameState, p: Player, owed: Debt[]) {
@@ -271,7 +278,7 @@ function arrive(s: GameState) {
   p.destination = null;
   p.declaredFrom = null;
   if (!settle(s, "purchase")) return;
-  s.phase = { kind: "purchase" };
+  offerPurchase(s);
 }
 
 function afterPurchase(s: GameState) {
@@ -290,14 +297,28 @@ function endTurn(s: GameState) {
 }
 
 function segmentEnd(s: GameState) {
-  if (s.turn.bonusDue && !s.turn.bonusTaken) s.phase = { kind: "bonus" };
+  if (s.turn.bonusDue && !s.turn.bonusTaken) beginBonus(s);
   else endTurn(s);
+}
+
+// The colored die is rolled with the white dice, so the bonus moves start right away.
+// Saves from before that still wait in the bonus phase for a separate roll.
+function beginBonus(s: GameState) {
+  const red = s.turn.red;
+  if (red === null) {
+    s.phase = { kind: "bonus" };
+    return;
+  }
+  s.turn.movesLeft = red;
+  s.turn.bonusTaken = true;
+  s.phase = { kind: "moving" };
+  afterMovesChange(s);
 }
 
 function afterMovesChange(s: GameState) {
   if (legalSteps(s).length === 0) {
     if (s.turn.bonusTaken || !s.turn.bonusDue) endTurn(s);
-    else s.phase = { kind: "bonus" };
+    else beginBonus(s);
   }
 }
 
@@ -492,7 +513,8 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
       `${p.name} rolled ${r.parity} ${r.sum}: ${label} ${getCity(city).name}`,
       p.id,
     );
-    s.phase = s.turn.bonusAfterArrival ? { kind: "bonus" } : { kind: "move" };
+    if (s.turn.bonusAfterArrival) beginBonus(s);
+    else s.phase = { kind: "move" };
   },
 
   rollMove(s, p) {
@@ -506,11 +528,12 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
       (white[0] === 6 && white[1] === 6) ||
       (t.trainAtStart === "express" && doubles) ||
       t.trainAtStart === "superchief";
-    recordRoll(s, p, "move", white, null);
+    t.red = t.bonusDue ? die(s) : null;
+    recordRoll(s, p, "move", white, t.red);
     log(
       s,
       "roll",
-      `${p.name} rolled ${white[0]} + ${white[1]} = ${t.movesLeft}${t.bonusDue ? " (bonus roll due)" : ""}`,
+      `${p.name} rolled ${white[0]} + ${white[1]} = ${t.movesLeft}${t.red === null ? "" : `, bonus ${t.red}`}`,
       p.id,
     );
     s.phase = { kind: "moving" };

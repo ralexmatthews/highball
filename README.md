@@ -70,11 +70,12 @@ All numbers live in `src/engine/constants.ts`. The full rules spec and implement
 
 - **Players:** you + 1–5 bots. Each starts with $20,000 and a Freight train. Roll for a home region, then roll for a home city in it, just like a destination (rerolling if it is already taken).
 - **Destinations:** at the start of each trip, roll for a region (colored die odd/even + two white dice), then for a city in that region. Rolling your current region lets you pick any region. The trip pays a generated payoff based on network distance.
-- **Movement:** roll two white dice and move exactly that many dots, stopping early only on arrival. Each rail link can be used once per turn. Bonus roll of the colored die on boxcars (6-6), on any doubles with an Express, or every turn with a Super Chief.
+- **Movement:** roll two white dice and move exactly that many dots, stopping early only on arrival. Each rail link can be used once per turn. Bonus roll of the colored die on boxcars (6-6), on any doubles with an Express, or every turn with a Super Chief. When a bonus is due the colored die is rolled together with the white dice, and its moves follow straight on.
 - **User fees (per trip, house rule):** each payee is charged once per trip, however many turns it takes: $1,000 to the bank if you used any bank lines; $5,000 to each player whose lines you used ($10,000 once every railroad has been sold). Fees run up over the trip and are paid on arrival, after the payoff. Trains established on a line keep the old rate while they stay on it.
-- **Buying:** right after a payoff you may buy one item: a bank railroad, an Express ($4,000) or a Super Chief ($40,000).
+- **Buying:** right after a payoff you may buy one item: a bank railroad, an Express ($4,000) or a Super Chief ($40,000). The step is skipped when you can afford nothing.
+- **Secret cash:** other players' cash stays hidden until it reaches three quarters of the declare amount ($150,000 of $200,000).
 - **Debt:** if you can't pay, auction railroads to the other players (minimum half price; the bank buys unsold ones at half). Out of railroads and cash means you're out.
-- **Winning:** with the declare amount (default $200,000) at the start of a trip, declare for home. Reach home still holding that much after fees to win. The first rival whose train lands on or passes through yours collects $50,000 and sends you to your alternate destination.
+- **Winning:** with the declare amount (default $200,000) at the start of a trip, declare for home. Reach home still holding that much after fees to win: the first to do so wins, however much the others hold. The first rival whose train lands on or passes through yours collects $50,000 and sends you to your alternate destination.
 
 ## Roadmap
 

@@ -1,11 +1,12 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { CanvasTexture, Group, SRGBColorSpace, Vector3 } from "three";
-import { BOARD, cityPoint } from "../data/board.ts";
+import { BOARD, cityPoint, type NodeId } from "../data/board.ts";
 import type { Player } from "../engine/index.ts";
 import { useGame } from "../store/gameStore.ts";
 import { PLAYER_HEX } from "./colors.ts";
 import { toWorld } from "./coords.ts";
+import { tokenMotion } from "./shared.ts";
 import { tokenGeometry } from "./tokenShapes.ts";
 
 const TOKEN_SCALE = 0.12;
@@ -40,6 +41,9 @@ function nodeWorld(node: number): [number, number] {
   return n ? toWorld(n.x, n.y) : [0, 0];
 }
 
+// Map units per second; speeds up with the number of dots still to cover so fast bots don't lag.
+const TOKEN_SPEED = 1.6;
+
 function Token({
   player,
   offset,
@@ -52,23 +56,66 @@ function Token({
   const ref = useRef<Group>(null);
   const target = useMemo(() => new Vector3(), []);
   const heading = useRef(0);
+  // Dots still to visit, oldest first, so the token follows the track instead of cutting across.
+  const queue = useRef<NodeId[]>([]);
+  const lastAt = useRef<NodeId | null>(null);
+  const placed = useRef(false);
   const at = player.at;
+
+  useEffect(() => {
+    if (at === null) return;
+    if (lastAt.current !== null && lastAt.current !== at)
+      queue.current.push(at);
+    lastAt.current = at;
+  }, [at]);
+
+  useEffect(() => () => void tokenMotion.delete(player.id), [player.id]);
 
   useFrame((_, dt) => {
     const g = ref.current;
     if (!g || at === null) return;
-    const [x, z] = nodeWorld(at);
-    target.set(x + offset[0], 0, z + offset[1]);
-    const dx = target.x - g.position.x;
-    const dz = target.z - g.position.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > 2) {
-      g.position.copy(target);
-    } else if (dist > 0.0005) {
-      const stepLen = Math.min(dist, dt * 1.6);
-      g.position.x += (dx / dist) * stepLen;
-      g.position.z += (dz / dist) * stepLen;
-      const want = Math.atan2(-dz, dx);
+    const q = queue.current;
+    if (!placed.current) {
+      const [x, z] = nodeWorld(at);
+      g.position.set(x + offset[0], 0, z + offset[1]);
+      q.length = 0;
+      placed.current = true;
+    }
+    let budget = dt * TOKEN_SPEED * Math.max(1, q.length);
+    let dirX = 0;
+    let dirZ = 0;
+    for (;;) {
+      const next = q[0] ?? at;
+      const [x, z] = nodeWorld(next);
+      const last = q.length <= 1;
+      target.set(x + (last ? offset[0] : 0), 0, z + (last ? offset[1] : 0));
+      const dx = target.x - g.position.x;
+      const dz = target.z - g.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 2) {
+        g.position.copy(target);
+        q.shift();
+        if (q.length === 0) break;
+        continue;
+      }
+      if (dist > 0.0005) {
+        dirX = dx;
+        dirZ = dz;
+      }
+      if (dist <= budget) {
+        g.position.copy(target);
+        budget -= dist;
+        if (q.length === 0) break;
+        q.shift();
+        continue;
+      }
+      g.position.x += (dx / dist) * budget;
+      g.position.z += (dz / dist) * budget;
+      break;
+    }
+    const moving = dirX !== 0 || dirZ !== 0;
+    if (moving) {
+      const want = Math.atan2(-dirZ, dirX);
       let diff = want - heading.current;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
@@ -76,8 +123,14 @@ function Token({
     }
     g.rotation.y = heading.current;
     // A little bob while moving.
-    g.position.y =
-      dist > 0.002 ? Math.abs(Math.sin(performance.now() / 70)) * 0.006 : 0;
+    g.position.y = moving
+      ? Math.abs(Math.sin(performance.now() / 70)) * 0.006
+      : 0;
+    tokenMotion.set(player.id, {
+      x: g.position.x,
+      z: g.position.z,
+      moving: moving || q.length > 0,
+    });
   });
 
   if (at === null || player.out) return null;

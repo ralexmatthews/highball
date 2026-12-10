@@ -14,6 +14,7 @@ import {
   AUCTION_INCREMENT,
   AUCTION_MIN_FRACTION,
   BANK_FEE,
+  CASH_PUBLIC_FRACTION,
   EXPRESS_PRICE,
   FOREIGN_FEE,
   FOREIGN_FEE_ALL_SOLD,
@@ -175,6 +176,32 @@ export function canBuyRailroad(
 ): boolean {
   return (
     state.owners[railroad] === null && p.cash >= getRailroad(railroad).price
+  );
+}
+
+export function canBuyAnything(state: GameState, p: Player): boolean {
+  return (
+    canBuyTrain(p, "express") ||
+    canBuyTrain(p, "superchief") ||
+    bankRailroads(state).some((r) => canBuyRailroad(state, p, r))
+  );
+}
+
+// Cash is secret until a player reaches CASH_PUBLIC_FRACTION of the declare amount.
+export function cashThreshold(state: GameState): number {
+  return state.options.declareAmount * CASH_PUBLIC_FRACTION;
+}
+
+export function cashVisible(
+  state: GameState,
+  viewer: PlayerId | null,
+  p: Player,
+): boolean {
+  return (
+    p.id === viewer ||
+    p.out ||
+    state.phase.kind === "gameOver" ||
+    p.cash >= cashThreshold(state)
   );
 }
 

@@ -5,6 +5,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { BOARD } from "../data/board.ts";
 import { currentPlayer } from "../engine/index.ts";
 import { highlightedRailroads, useGame } from "../store/gameStore.ts";
+import { tokenMotion } from "./shared.ts";
 import {
   BOARD_MAX_X,
   BOARD_MAX_Y,
@@ -98,8 +99,11 @@ export function CameraRig() {
   const maxDistance = useRef(14);
   // Must be stable: drei reconnects the controls whenever this changes, and doing that
   // mid-gesture drops the pointerup listener and leaves the controls stuck (no zoom).
+  // Set when the player pans or zooms; stops following their train until the next focus.
+  const followPaused = useRef(false);
   const onStart = useCallback(() => {
     goal.current = null;
+    followPaused.current = true;
   }, []);
 
   useFrame(({ camera }, dt) => {
@@ -115,6 +119,7 @@ export function CameraRig() {
       c.maxDistance = maxDistance.current;
       fittedFor.current = sizeKey;
     }
+    follow();
     const g = goal.current;
     if (g) {
       const k = Math.min(1, dt * 4);
@@ -144,7 +149,18 @@ export function CameraRig() {
     c.update();
   });
 
+  // Keep the human's train in view while it moves.
+  function follow() {
+    if (followPaused.current) return;
+    const me = useGame.getState().game?.players.find((p) => !p.isBot);
+    const m = me && tokenMotion.get(me.id);
+    if (!m?.moving) return;
+    if (goal.current) goal.current.target.set(m.x, 0, m.z);
+    else goal.current = { target: new Vector3(m.x, 0, m.z), distance: null };
+  }
+
   useEffect(() => {
+    followPaused.current = false;
     const game = useGame.getState().game;
     if (!game || focusSeq === 0) return;
     const p = currentPlayer(game);

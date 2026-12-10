@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { BOARD, getRailroad } from "../data/board.ts";
 import { getCity } from "../data/cities.ts";
 import {
+  cashThreshold,
+  cashVisible,
   fullRate,
   ownedRailroads,
   targetCity,
   type GameState,
   type LogEntry,
+  type Player,
 } from "../engine/index.ts";
 import { PLAYER_HEX } from "../render/colors.ts";
 import { useGame } from "../store/gameStore.ts";
@@ -14,6 +17,18 @@ import { ActionPanel } from "./ActionPanel.tsx";
 import { money, shortMoney } from "./format.ts";
 import { TokenIcon } from "./TokenIcon.tsx";
 import { RoadSwatch } from "./RoadSwatch.tsx";
+
+// Other players' cash stays secret until it crosses the announce threshold.
+function cashText(
+  game: GameState,
+  p: Player,
+  fmt: (n: number) => string,
+): string {
+  const me = game.players.find((q) => !q.isBot);
+  return cashVisible(game, me?.id ?? null, p)
+    ? fmt(p.cash)
+    : `< ${fmt(cashThreshold(game))}`;
+}
 
 function PlayerStrip({ game }: { game: GameState }) {
   const setSheet = useGame((s) => s.setSheet);
@@ -36,7 +51,7 @@ function PlayerStrip({ game }: { game: GameState }) {
               {p.declared && <span className="badge tiny">HOME</span>}
             </span>
             <span className="chip-cash">
-              {p.out ? "out" : shortMoney(p.cash)} ·{" "}
+              {p.out ? "out" : cashText(game, p, shortMoney)} ·{" "}
               {ownedRailroads(game, p.id).length} RR
             </span>
           </span>
@@ -207,7 +222,7 @@ function PlayersSheet({ game }: { game: GameState }) {
               <div className="pc-head">
                 <TokenIcon color={PLAYER_HEX[p.color]} train={p.train} />
                 <b>{p.name}</b>
-                <span>{p.out ? "Out" : money(p.cash)}</span>
+                <span>{p.out ? "Out" : cashText(game, p, money)}</span>
               </div>
               <div className="pc-line">
                 Home: {p.home ? getCity(p.home).name : "—"} · Train:{" "}

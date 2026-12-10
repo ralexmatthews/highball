@@ -93,7 +93,9 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
         <b>{game.turn.movesLeft}</b>{" "}
         {game.turn.movesLeft === 1 ? "move" : "moves"} left
         {game.turn.bonusDue && !game.turn.bonusTaken && (
-          <span className="badge">Bonus due</span>
+          <span className="badge">
+            {game.turn.red === null ? "Bonus due" : `+${game.turn.red} bonus`}
+          </span>
         )}
       </div>
       {forced === null && !autoRoute ? (

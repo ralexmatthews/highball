@@ -1,4 +1,5 @@
 import { CircleGeometry, PlaneGeometry } from "three";
+import type { PlayerId } from "../engine/index.ts";
 
 // Flat unit shapes lying on the board, shared by instanced decals.
 export const circleGeo = new CircleGeometry(1, 14).rotateX(-Math.PI / 2);
@@ -8,3 +9,9 @@ export const CITY_SIZE = { 1: 3.4, 2: 4.2, 3: 5 } as const;
 
 // Pointer travel (px) beyond which a click counts as a drag.
 export const TAP_SLOP = 8;
+
+// World position of each token, for the camera to follow. Written every frame.
+export const tokenMotion = new Map<
+  PlayerId,
+  { x: number; z: number; moving: boolean }
+>();
