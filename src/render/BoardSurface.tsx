@@ -19,6 +19,14 @@ import { TAP_SLOP } from "./shared.ts";
 import { nearestRailroad } from "./trackGeometry.ts";
 
 const PICK_PX = 10;
+const IMAGERY_URL = `${import.meta.env.BASE_URL}imagery/blue-marble.webp`;
+
+async function loadImage(url: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
 
 // Railroad under the pointer: a legend card, or the nearest track within a few screen pixels.
 function pickRailroad(
@@ -44,26 +52,31 @@ export function BoardSurface() {
   const gl = useThree((s) => s.gl);
   const viewH = useThree((s) => s.size.height);
   const selectRailroad = useGame((s) => s.selectRailroad);
+  const mapStyle = useGame((s) => s.prefs.mapStyle);
   const [texture, setTexture] = useState<CanvasTexture | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    let tex: CanvasTexture | null = null;
-    void fetch(statesUrl)
-      .then((r) => r.json() as Promise<StatesTopology>)
-      .then((topo) => {
-        if (cancelled) return;
-        const width = Math.min(4096, gl.capabilities.maxTextureSize);
-        tex = new CanvasTexture(drawBaseMap(topo, width));
-        tex.colorSpace = SRGBColorSpace;
-        tex.anisotropy = gl.capabilities.getMaxAnisotropy();
-        setTexture(tex);
-      });
+    void Promise.all([
+      fetch(statesUrl).then((r) => r.json() as Promise<StatesTopology>),
+      // Falls back to the classic board if the photo can't load.
+      mapStyle === "realistic"
+        ? loadImage(IMAGERY_URL).catch(() => undefined)
+        : undefined,
+    ]).then(([topo, imagery]) => {
+      if (cancelled) return;
+      const width = Math.min(4096, gl.capabilities.maxTextureSize);
+      const tex = new CanvasTexture(drawBaseMap(topo, width, imagery));
+      tex.colorSpace = SRGBColorSpace;
+      tex.anisotropy = gl.capabilities.getMaxAnisotropy();
+      setTexture(tex);
+    });
     return () => {
       cancelled = true;
-      tex?.dispose();
     };
-  }, [gl]);
+  }, [gl, mapStyle]);
+  // Keeps the old board showing until the new one is ready, then frees it.
+  useEffect(() => () => texture?.dispose(), [texture]);
 
   const w = (BOARD_MAX_X - BOARD_MIN_X) * S;
   const h = (BOARD_MAX_Y - BOARD_MIN_Y) * S;

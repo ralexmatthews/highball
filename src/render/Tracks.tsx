@@ -12,44 +12,89 @@ import { buildTrackMarks, edgeSegment } from "./trackGeometry.ts";
 const dummy = new Object3D();
 const color = new Color();
 
+// Dark outline under the track so it reads on the photo map.
+const CASING = "#2a2119";
+const CASING_GROW = 0.35;
+
+type Marks = ReturnType<typeof buildTrackMarks>;
+
+function placeMarks(
+  circles: InstancedMesh | null,
+  rects: InstancedMesh | null,
+  marks: Marks,
+  grow: number,
+  colored: boolean,
+) {
+  if (circles) {
+    marks.circles.forEach((m, i) => {
+      const [x, z] = toWorld(m.x, m.y);
+      dummy.position.set(x, LAYER.track, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar((m.r + grow) * S);
+      dummy.updateMatrix();
+      circles.setMatrixAt(i, dummy.matrix);
+      if (colored) circles.setColorAt(i, color.set(m.color));
+    });
+    circles.instanceMatrix.needsUpdate = true;
+    if (circles.instanceColor) circles.instanceColor.needsUpdate = true;
+  }
+  if (rects) {
+    marks.rects.forEach((m, i) => {
+      const [x, z] = toWorld(m.x, m.y);
+      dummy.position.set(x, LAYER.track, z);
+      dummy.rotation.set(0, -m.angle, 0);
+      dummy.scale.set((m.len + grow * 2) * S, 1, (m.wid + grow * 2) * S);
+      dummy.updateMatrix();
+      rects.setMatrixAt(i, dummy.matrix);
+      if (colored) rects.setColorAt(i, color.set(m.color));
+    });
+    rects.instanceMatrix.needsUpdate = true;
+    if (rects.instanceColor) rects.instanceColor.needsUpdate = true;
+  }
+}
+
 export function Tracks() {
   const marks = useMemo(() => buildTrackMarks(), []);
+  const realistic = useGame((s) => s.prefs.mapStyle === "realistic");
   const circles = useRef<InstancedMesh>(null);
   const rects = useRef<InstancedMesh>(null);
+  const casingCircles = useRef<InstancedMesh>(null);
+  const casingRects = useRef<InstancedMesh>(null);
 
   useLayoutEffect(() => {
-    const cm = circles.current;
-    if (cm) {
-      marks.circles.forEach((m, i) => {
-        const [x, z] = toWorld(m.x, m.y);
-        dummy.position.set(x, LAYER.track, z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(m.r * S);
-        dummy.updateMatrix();
-        cm.setMatrixAt(i, dummy.matrix);
-        cm.setColorAt(i, color.set(m.color));
-      });
-      cm.instanceMatrix.needsUpdate = true;
-      if (cm.instanceColor) cm.instanceColor.needsUpdate = true;
-    }
-    const rm = rects.current;
-    if (rm) {
-      marks.rects.forEach((m, i) => {
-        const [x, z] = toWorld(m.x, m.y);
-        dummy.position.set(x, LAYER.track, z);
-        dummy.rotation.set(0, -m.angle, 0);
-        dummy.scale.set(m.len * S, 1, m.wid * S);
-        dummy.updateMatrix();
-        rm.setMatrixAt(i, dummy.matrix);
-        rm.setColorAt(i, color.set(m.color));
-      });
-      rm.instanceMatrix.needsUpdate = true;
-      if (rm.instanceColor) rm.instanceColor.needsUpdate = true;
-    }
+    placeMarks(circles.current, rects.current, marks, 0, true);
   }, [marks]);
+  useLayoutEffect(() => {
+    if (!realistic) return;
+    placeMarks(
+      casingCircles.current,
+      casingRects.current,
+      marks,
+      CASING_GROW,
+      false,
+    );
+  }, [marks, realistic]);
 
   return (
     <group>
+      {realistic && (
+        <>
+          <instancedMesh
+            ref={casingCircles}
+            args={[circleGeo, undefined, marks.circles.length]}
+            renderOrder={0.5}
+          >
+            <meshBasicMaterial color={CASING} depthWrite={false} />
+          </instancedMesh>
+          <instancedMesh
+            ref={casingRects}
+            args={[rectGeo, undefined, marks.rects.length]}
+            renderOrder={0.5}
+          >
+            <meshBasicMaterial color={CASING} depthWrite={false} />
+          </instancedMesh>
+        </>
+      )}
       <instancedMesh
         ref={circles}
         args={[circleGeo, undefined, marks.circles.length]}

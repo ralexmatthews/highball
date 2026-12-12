@@ -28,6 +28,7 @@ pnpm test:watch     # tests in watch mode
 pnpm lint           # oxlint
 pnpm format         # prettier (write)
 pnpm check          # typecheck + lint + format check + tests
+pnpm bake:imagery <world.topo.bathy.200407.3x21600x10800.jpg>  # rebuild the realistic map photo
 ```
 
 ## Architecture
@@ -55,6 +56,8 @@ human input / bot policy ──► Action ──► engine.apply(state, action) 
 ### Map model
 
 - **Cities** have a name, lat/lon, a region, a size class (square size). They're projected with `geoAlbersUsa`, matching the pre-projected `us-atlas` state shapes, so cities sit on the map correctly.
+- **Regions** are shaded by state, except where the board's region lines cut through a state (TN, AL, MO, UT, SD, TX). Those cuts are lon/lat boxes in `STATE_SPLITS` (`regions.ts`), and a test checks every city lands in its own region.
+- **Map styles:** Classic (paper and pastel regions) or Realistic, picked in the main or in-game menu and saved with your prefs. Realistic draws NASA's Blue Marble (July 2004, topography and bathymetry) under the same region tints, borders and labels, and gives track a dark outline and dots a light rim so they read on the photo. The photo is baked once into the board's Albers projection by `scripts/bakeImagery.ts` and committed as `public/imagery/blue-marble.webp`. Source: [NASA Visible Earth](https://visibleearth.nasa.gov/images/73751/july-blue-marble-next-generation-w-topography-and-bathymetry), imagery by Reto Stöckli, NASA Earth Observatory.
 - **Railroads** are 34 historical roads of the mid-1950s (Pennsylvania, Santa Fe, Union Pacific, Southern, Katy, Cotton Belt, Florida East Coast and so on), each routed along its real main lines between board cities.
 - **Track** is a graph of milepost nodes. Each edge belongs to one railroad, and parallel edges between the same two nodes are allowed when two companies run the same corridor.
 - **Authoring:** track is drawn by hand in the track editor (`pnpm editor`, or `/editor.html` on the dev server) and saved to `src/data/track.json`: dot positions plus each railroad's paths through dots and cities. Each link between neighbours in a path is one space. Railroads that share a dot can switch there. A **crossing** is a point where lines meet between dots: trains may switch there, but passing through costs no move.
@@ -90,7 +93,8 @@ Milestone checklist with details: [docs/PLAN.md](docs/PLAN.md#milestones-one-or-
 6. **HUD + flows:** menu, color pick, setup, turn panels, buy/auction/debt sheets, log, game over, phone landscape layout. _(done)_
 7. **Polish + verification:** every flow verified in the browser at phone (844×390) and desktop sizes. _(done for MVP)_
 8. **Historical network + balance:** 34 historical railroads on their real main lines, junction towns, population-based destination odds, automatic label layout, clickable lines and legend cards, prices and payoffs tuned with the headless sim. _(done)_
-9. **Later:** smarter bots, sound, undo for misclicks, a real-device touch pass.
+9. **Realistic map:** optional satellite-photo board (NASA Blue Marble) with region tints and readable track. _(done)_
+10. **Later:** terrain relief shading, smarter bots, sound, undo for misclicks, a real-device touch pass.
 
 ## Originality
 

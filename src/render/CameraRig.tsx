@@ -149,11 +149,11 @@ export function CameraRig() {
     c.update();
   });
 
-  // Keep the human's train in view while it moves.
+  // Keep the current player's train in view while it moves.
   function follow() {
     if (followPaused.current) return;
-    const me = useGame.getState().game?.players.find((p) => !p.isBot);
-    const m = me && tokenMotion.get(me.id);
+    const game = useGame.getState().game;
+    const m = game && tokenMotion.get(currentPlayer(game).id);
     if (!m?.moving) return;
     if (goal.current) goal.current.target.set(m.x, 0, m.z);
     else goal.current = { target: new Vector3(m.x, 0, m.z), distance: null };

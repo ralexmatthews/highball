@@ -1,10 +1,13 @@
-import { geoAlbersUsa } from "d3-geo";
+import { geoAlbers, geoAlbersUsa } from "d3-geo";
 
 // Matches the pre-projected us-atlas *-albers-10m.json files (975×610).
 export const MAP_WIDTH = 975;
 export const MAP_HEIGHT = 610;
 
 export const projection = geoAlbersUsa().scale(1300).translate([487.5, 305]);
+
+// The lower-48 part of `projection` without the Alaska/Hawaii insets, so it inverts anywhere.
+export const flatProjection = geoAlbers().scale(1300).translate([487.5, 305]);
 
 export function project(lon: number, lat: number): [number, number] {
   const p = projection([lon, lat]);

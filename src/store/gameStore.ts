@@ -28,6 +28,8 @@ const BOT_NAMES = [
   "Vera",
 ];
 
+export type MapStyle = "classic" | "realistic";
+
 export type Sheet = null | "railroads" | "log" | "menu" | "players";
 
 export interface NewGameOptions {
@@ -44,6 +46,7 @@ interface Prefs {
   opponents: number;
   declareAmount: number;
   speed: BotSpeed;
+  mapStyle: MapStyle;
 }
 
 export interface GameStore {
@@ -138,6 +141,7 @@ const DEFAULT_PREFS: Prefs = {
   opponents: 3,
   declareAmount: 200_000,
   speed: "normal",
+  mapStyle: "classic",
 };
 
 function loadPrefs(): Prefs {

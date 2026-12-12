@@ -17,6 +17,7 @@ import { ActionPanel } from "./ActionPanel.tsx";
 import { money, shortMoney } from "./format.ts";
 import { TokenIcon } from "./TokenIcon.tsx";
 import { RoadSwatch } from "./RoadSwatch.tsx";
+import { MapStyleField } from "./MapStyleField.tsx";
 
 // Other players' cash stays secret until it crosses the announce threshold.
 function cashText(
@@ -302,6 +303,7 @@ function MenuSheet() {
             ))}
           </div>
         </div>
+        <MapStyleField />
         <p className="hint">
           Your game saves automatically. You can continue it from the main menu.
         </p>

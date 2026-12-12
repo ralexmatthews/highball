@@ -1,8 +1,9 @@
-import { geoPath } from "d3-geo";
-import { feature, merge, mesh } from "topojson-client";
+import { geoPath, type GeoPath } from "d3-geo";
+import { feature, mesh, neighbors } from "topojson-client";
 import {
   REGION_IDS,
   REGIONS,
+  projectedSplits,
   regionOfState,
   type RegionId,
 } from "../data/regions.ts";
@@ -15,10 +16,11 @@ import {
 import { BOARD } from "../data/board.ts";
 import type { LinePattern } from "../data/railroadStyles.ts";
 import { FIPS_TO_POSTAL } from "./fips.ts";
+import { project } from "../data/geo.ts";
 import { legendCells } from "./legend.ts";
 
 type Topology = Parameters<typeof feature>[0];
-type GeometryObject = Extract<Parameters<typeof merge>[1], unknown[]>[number];
+type GeometryObject = Parameters<typeof neighbors>[0][number];
 
 export type StatesTopology = Topology & {
   objects: {
@@ -28,24 +30,90 @@ export type StatesTopology = Topology & {
 
 const WATER = "#b8cdd3";
 const PAPER = "#efe6cf";
-const REGION_BORDER = "#8b5a2b";
 const INK = "#3b2a1a";
 
-// Hand-placed region label positions (map units).
-const REGION_LABELS: Record<RegionId, { x: number; y: number; rot?: number }> =
-  {
-    "North East": { x: 850, y: 95 },
-    "South East": { x: 745, y: 380 },
-    "North Central": { x: 650, y: 150 },
-    "South Central": { x: 470, y: 455 },
-    Plains: { x: 455, y: 200 },
-    "North West": { x: 250, y: 300 },
-    "South West": { x: 70, y: 260, rot: -Math.PI / 2.4 },
-  };
+// How the shared layers (tint, lines, labels) look on each base.
+const CLASSIC = {
+  tints: [{ blend: "source-over", alpha: 0.82 }],
+  stateLine: "rgba(110,90,60,0.35)",
+  borders: [{ color: "#8b5a2b", width: 1.6 }],
+  coast: "rgba(60,80,90,0.7)",
+  labelFill: "rgba(70,45,25,0.42)",
+  labelShadow: null,
+} as const;
+
+const REALISTIC = {
+  // Soft light keeps the terrain; a light color pass makes regions tell apart.
+  tints: [
+    { blend: "soft-light", alpha: 0.35 },
+    { blend: "color", alpha: 0.12 },
+  ],
+  stateLine: "rgba(255,248,230,0.3)",
+  borders: [
+    { color: "rgba(20,15,10,0.55)", width: 2.6 },
+    { color: "#f4e6c4", width: 1.3 },
+  ],
+  coast: null,
+  labelFill: "rgba(255,246,225,0.8)",
+  labelShadow: "rgba(0,0,0,0.75)",
+} as const;
+
+// Hand-placed region label centers (lon/lat). Stacked labels put each word on its own line.
+const REGION_LABELS: Record<
+  RegionId,
+  { lon: number; lat: number; stack?: boolean }
+> = {
+  "North East": { lon: -74.5, lat: 44.6 },
+  "South East": { lon: -83.2, lat: 31.9, stack: true },
+  "North Central": { lon: -88.7, lat: 45.7, stack: true },
+  "South Central": { lon: -99.8, lat: 31.2, stack: true },
+  Plains: { lon: -98.4, lat: 38.6 },
+  "North West": { lon: -109.6, lat: 47.6 },
+  "South West": { lon: -116.1, lat: 38.1, stack: true },
+};
 
 function stateRegion(id: string | number | undefined): RegionId | null {
   const postal = FIPS_TO_POSTAL[String(id)];
   return postal ? regionOfState(postal) : null;
+}
+
+// The part of a state in one region: inside all `inside` rings and outside all `outside` rings.
+type Piece = { region: RegionId; inside: Path2D[]; outside: Path2D[] };
+
+function ringPath(ring: [number, number][]): Path2D {
+  const p = new Path2D();
+  ring.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+  p.closePath();
+  return p;
+}
+
+function statePieces(g: GeometryObject): Piece[] {
+  const region = stateRegion(g.id);
+  if (!region) return [];
+  const postal = FIPS_TO_POSTAL[String(g.id)] ?? "";
+  const splits = projectedSplits(postal).map((s) => ({
+    region: s.region,
+    path: ringPath(s.ring),
+  }));
+  return [
+    { region, inside: [], outside: splits.map((s) => s.path) },
+    ...splits.map((s) => ({ region: s.region, inside: [s.path], outside: [] })),
+  ];
+}
+
+function clipTo(ctx: CanvasRenderingContext2D, piece: Piece) {
+  for (const p of piece.inside) ctx.clip(p);
+  for (const p of piece.outside) {
+    const inverse = new Path2D();
+    inverse.rect(
+      BOARD_MIN_X,
+      BOARD_MIN_Y,
+      BOARD_MAX_X - BOARD_MIN_X,
+      BOARD_MAX_Y - BOARD_MIN_Y,
+    );
+    inverse.addPath(p);
+    ctx.clip(inverse, "evenodd");
+  }
 }
 
 function speckle(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -63,9 +131,11 @@ function speckle(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.restore();
 }
 
+// Draws the printed board. With `imagery` (the baked Blue Marble), it's the realistic style.
 export function drawBaseMap(
   topo: StatesTopology,
   width: number,
+  imagery?: CanvasImageSource,
 ): HTMLCanvasElement {
   const boardW = BOARD_MAX_X - BOARD_MIN_X;
   const boardH = BOARD_MAX_Y - BOARD_MIN_Y;
@@ -77,29 +147,56 @@ export function drawBaseMap(
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  ctx.fillStyle = WATER;
-  ctx.fillRect(0, 0, width, height);
-  speckle(ctx, width, height);
+  const look = imagery ? REALISTIC : CLASSIC;
+  if (!imagery) {
+    ctx.fillStyle = WATER;
+    ctx.fillRect(0, 0, width, height);
+    speckle(ctx, width, height);
+  }
 
   ctx.setTransform(k, 0, 0, k, -BOARD_MIN_X * k, -BOARD_MIN_Y * k);
   const path = geoPath(null, ctx);
   const geoms = topo.objects.states.geometries.filter(
     (g) => stateRegion(g.id) !== null,
   );
+  const pieces = geoms.map(statePieces);
 
-  // Land base, then region tint per state.
-  for (const g of geoms) {
-    const region = stateRegion(g.id);
-    if (!region) continue;
+  if (imagery) {
+    // Photo everywhere, then mute everything outside the board's states.
+    ctx.save();
+    ctx.filter = "brightness(1.25)";
+    ctx.drawImage(imagery, BOARD_MIN_X, BOARD_MIN_Y, boardW, boardH);
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(BOARD_MIN_X, BOARD_MIN_Y, boardW, boardH);
+    for (const g of geoms) path(feature(topo, g));
+    ctx.clip("evenodd");
+    ctx.filter = "saturate(0.35) brightness(0.6)";
+    ctx.drawImage(imagery, BOARD_MIN_X, BOARD_MIN_Y, boardW, boardH);
+    ctx.restore();
+  }
+
+  // Land base, then region tint per state piece.
+  geoms.forEach((g, i) => {
     ctx.beginPath();
     path(feature(topo, g));
-    ctx.fillStyle = PAPER;
-    ctx.fill();
-    ctx.globalAlpha = 0.82;
-    ctx.fillStyle = REGIONS[region].fill;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
+    if (!imagery) {
+      ctx.fillStyle = PAPER;
+      ctx.fill();
+    }
+    for (const piece of pieces[i] ?? []) {
+      ctx.save();
+      clipTo(ctx, piece);
+      ctx.fillStyle = REGIONS[piece.region].fill;
+      for (const tint of look.tints) {
+        ctx.globalCompositeOperation = tint.blend;
+        ctx.globalAlpha = tint.alpha;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  });
 
   // State lines.
   ctx.beginPath();
@@ -110,47 +207,52 @@ export function drawBaseMap(
       (a, b) => a !== b,
     ),
   );
-  ctx.strokeStyle = "rgba(110,90,60,0.35)";
+  ctx.strokeStyle = look.stateLine;
   ctx.lineWidth = 0.6;
   ctx.stroke();
 
-  // Region borders.
-  for (const r of REGION_IDS) {
-    const members = geoms.filter((g) => stateRegion(g.id) === r);
+  // Region borders: state lines between pieces of different regions, then split lines.
+  for (const border of look.borders) {
+    ctx.strokeStyle = border.color;
+    ctx.lineWidth = border.width;
+    strokeRegionBorders(ctx, topo, path, geoms, pieces);
+  }
+
+  if (look.coast) {
     ctx.beginPath();
-    path(merge(topo, members));
-    ctx.strokeStyle = REGION_BORDER;
-    ctx.lineWidth = 1.6;
+    path(
+      mesh(
+        topo,
+        { type: "GeometryCollection", geometries: geoms },
+        (a, b) => a === b,
+      ),
+    );
+    ctx.strokeStyle = look.coast;
+    ctx.lineWidth = 0.9;
     ctx.stroke();
   }
 
-  // Coastline.
-  ctx.beginPath();
-  path(
-    mesh(
-      topo,
-      { type: "GeometryCollection", geometries: geoms },
-      (a, b) => a === b,
-    ),
-  );
-  ctx.strokeStyle = "rgba(60,80,90,0.7)";
-  ctx.lineWidth = 0.9;
-  ctx.stroke();
-
   // Region names.
-  ctx.fillStyle = "rgba(70,45,25,0.42)";
+  ctx.save();
+  ctx.fillStyle = look.labelFill;
+  if (look.labelShadow) {
+    ctx.shadowColor = look.labelShadow;
+    ctx.shadowBlur = 4 * k;
+  }
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  ctx.font = 'bold 15px Georgia, "Times New Roman", serif';
+  ctx.letterSpacing = "3px";
   for (const r of REGION_IDS) {
-    const pos = REGION_LABELS[r];
-    ctx.save();
-    ctx.translate(pos.x, pos.y);
-    if (pos.rot) ctx.rotate(pos.rot);
-    ctx.font = 'bold 15px Georgia, "Times New Roman", serif';
-    ctx.letterSpacing = "3px";
-    ctx.fillText(REGIONS[r].name.toUpperCase(), 0, 0);
-    ctx.restore();
+    const { lon, lat, stack } = REGION_LABELS[r];
+    const [x, y] = project(lon, lat);
+    const name = REGIONS[r].name.toUpperCase();
+    const lines = stack ? name.split(" ") : [name];
+    lines.forEach((line, i) =>
+      ctx.fillText(line, x, y + (i - (lines.length - 1) / 2) * 17),
+    );
   }
+  ctx.restore();
 
   drawTitle(ctx);
   drawLegend(ctx);
@@ -162,23 +264,68 @@ export function drawBaseMap(
   return canvas;
 }
 
+function strokeRegionBorders(
+  ctx: CanvasRenderingContext2D,
+  topo: StatesTopology,
+  path: GeoPath,
+  geoms: GeometryObject[],
+  pieces: Piece[][],
+) {
+  neighbors(geoms).forEach((adj, i) => {
+    const a = geoms[i];
+    for (const j of adj) {
+      const b = geoms[j];
+      if (j <= i || !a || !b) continue;
+      for (const pa of pieces[i] ?? []) {
+        for (const pb of pieces[j] ?? []) {
+          if (pa.region === pb.region) continue;
+          ctx.save();
+          clipTo(ctx, pa);
+          clipTo(ctx, pb);
+          ctx.beginPath();
+          path(
+            mesh(
+              topo,
+              { type: "GeometryCollection", geometries: [a, b] },
+              (x, y) => x !== y,
+            ),
+          );
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  });
+  geoms.forEach((g, i) => {
+    const splits = (pieces[i] ?? []).flatMap((p) => p.inside);
+    if (!splits.length) return;
+    ctx.save();
+    ctx.beginPath();
+    path(feature(topo, g));
+    ctx.clip();
+    for (const p of splits) ctx.stroke(p);
+    ctx.restore();
+  });
+}
+
 function drawTitle(ctx: CanvasRenderingContext2D) {
   // Lower-left ocean corner, where the inset states would normally go.
   const x = 40;
   const y = 520;
   ctx.save();
+  ctx.font = 'bold 34px Georgia, "Times New Roman", serif';
+  ctx.letterSpacing = "2px";
+  const boxW = Math.max(200, ctx.measureText("HIGHBALL").width + 20);
   ctx.fillStyle = "rgba(239,230,207,0.9)";
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.roundRect(x - 10, y - 30, 200, 56, 8);
+  ctx.roundRect(x - 10, y - 30, boxW, 56, 8);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = "#1f4e79";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.font = 'bold 34px Georgia, "Times New Roman", serif';
-  ctx.letterSpacing = "2px";
   ctx.fillText("HIGHBALL", x, y - 4);
   ctx.font = "italic 9px Georgia, serif";
   ctx.letterSpacing = "1px";

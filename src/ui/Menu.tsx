@@ -8,6 +8,7 @@ import {
 import { PLAYER_HEX, PLAYER_LABEL } from "../render/colors.ts";
 import { loadSave, useGame } from "../store/gameStore.ts";
 import { money } from "./format.ts";
+import { MapStyleField } from "./MapStyleField.tsx";
 import { TokenIcon } from "./TokenIcon.tsx";
 
 export function Menu() {
@@ -105,6 +106,8 @@ export function Menu() {
               ))}
             </div>
           </div>
+
+          <MapStyleField />
         </div>
 
         <div className="menu-actions">
