@@ -18,6 +18,7 @@ import {
   nextAutoAction,
   reconcileSeatPrefs,
   soloSeat,
+  TURN_PAUSE_MS,
   type BotSpeed,
 } from "./automation.ts";
 import type { MapStyle } from "../net/protocol.ts";
@@ -195,6 +196,9 @@ export function buildPlayers(opts: NewGameOptions): PlayerSetup[] {
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
+// The camera and the next automatic action wait out TURN_PAUSE_MS after the turn passes.
+let pauseTimer: ReturnType<typeof setTimeout> | null = null;
+let pauseUntil = 0;
 
 export const useGame = create<GameStore>((set, get) => {
   function schedule() {
@@ -207,15 +211,23 @@ export const useGame = create<GameStore>((set, get) => {
       seat: soloSeat(autoRoute, auctionDropout),
     });
     if (!next) return;
+    const pause = Math.max(0, pauseUntil - performance.now());
     timer = setTimeout(() => {
       timer = null;
       if (get().game === game) get().dispatch(next.action);
-    }, next.delay);
+    }, next.delay + pause);
   }
 
   function stopTimer() {
     if (timer) clearTimeout(timer);
     timer = null;
+    if (pauseTimer) clearTimeout(pauseTimer);
+    pauseTimer = null;
+    pauseUntil = 0;
+  }
+
+  function focusNow() {
+    set({ focusSeq: get().focusSeq + 1, cameraFree: false });
   }
 
   // Focus, route and per-seat bookkeeping shared by local and online updates.
@@ -233,6 +245,8 @@ export const useGame = create<GameStore>((set, get) => {
     const overview = !turnChanged && !phaseChanged && get().overview;
     const overviewEnded = get().overview && !overview;
     const focus = turnChanged || refocus || overviewEnded;
+    // A turn handed over mid-game holds the camera on the last move for a moment.
+    const pause = prev !== null && turnChanged;
     const { autoRoute, auctionDropout } = reconcileSeatPrefs(prev, game, {
       autoRoute: get().autoRoute,
       auctionDropout: get().auctionDropout,
@@ -242,11 +256,19 @@ export const useGame = create<GameStore>((set, get) => {
       localPlayerId,
       autoRoute,
       showRoute: turnChanged ? false : get().showRoute,
-      focusSeq: focus ? get().focusSeq + 1 : get().focusSeq,
-      cameraFree: focus ? false : get().cameraFree,
+      focusSeq: focus && !pause ? get().focusSeq + 1 : get().focusSeq,
+      cameraFree: focus && !pause ? false : get().cameraFree,
       overview,
       auctionDropout,
     });
+    if (pause) {
+      if (pauseTimer) clearTimeout(pauseTimer);
+      pauseUntil = performance.now() + TURN_PAUSE_MS;
+      pauseTimer = setTimeout(() => {
+        pauseTimer = null;
+        focusNow();
+      }, TURN_PAUSE_MS);
+    }
   }
 
   function setGame(game: GameState) {

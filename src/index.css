@@ -45,8 +45,12 @@ body {
   -webkit-user-select: none;
 }
 
+/* Pinned to the screen rather than sized by 100dvh, which iOS Safari can leave at its
+   portrait value after a rotation. */
 .app {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  height: auto;
 }
 
 button {
@@ -693,7 +697,7 @@ tr.clickable:hover {
   right: calc(var(--panel-w) + 2 * var(--hud-gap) + var(--safe-r));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   pointer-events: none;
 }

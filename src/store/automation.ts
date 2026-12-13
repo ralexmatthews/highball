@@ -30,6 +30,9 @@ const DELAYS: Record<BotSpeed, { step: number; roll: number; think: number }> =
     fast: { step: 60, roll: 250, think: 300 },
   };
 
+// Held when the turn passes, so everyone can see where the last train stopped.
+export const TURN_PAUSE_MS = 500;
+
 function delayFor(action: Action, speed: BotSpeed): number {
   const d = DELAYS[speed];
   if (action.type === "step") return d.step;

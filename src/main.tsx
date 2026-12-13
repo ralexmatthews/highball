@@ -10,6 +10,13 @@ if (import.meta.env.DEV) {
   Object.assign(window, { __game: useGame, __netStore: useNet });
 }
 
+// iOS Safari can leave the page scrolled after a rotation, showing a strip of background.
+const unscroll = () => {
+  if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+};
+window.addEventListener("resize", unscroll);
+window.visualViewport?.addEventListener("resize", unscroll);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

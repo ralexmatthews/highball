@@ -471,7 +471,7 @@ const TOAST_KINDS = new Set([
 ]);
 // What other players do that matters to you. The log keeps the rest.
 const OTHERS_KINDS = new Set(["buy", "sell", "declare", "rover", "win", "out"]);
-const TOAST_MS = 3500;
+const TOAST_MS = 5000;
 const MAX_TOASTS = 2;
 
 interface Note {
