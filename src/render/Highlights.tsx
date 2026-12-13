@@ -1,4 +1,4 @@
-import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   Color,
@@ -9,6 +9,7 @@ import {
   Object3D,
   Shape,
   ShapeGeometry,
+  Vector3,
 } from "three";
 import { BOARD, getEdge, otherEnd } from "../data/board.ts";
 import {
@@ -23,7 +24,7 @@ import {
 import { useGame } from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
-import { circleGeo, rectGeo, TAP_SLOP } from "./shared.ts";
+import { circleGeo, rectGeo, stepAnchor, TAP_SLOP } from "./shared.ts";
 import {
   edgeMarks,
   edgeSegment,
@@ -268,6 +269,24 @@ function StepChoices({ game, player }: { game: GameState; player: string }) {
   );
 }
 
+// Keeps the HUD's move arrows pinned over the train's node as the camera moves.
+const projected = new Vector3();
+
+function ArrowAnchor({ node }: { node: number }) {
+  const size = useThree((s) => s.size);
+  useFrame(({ camera }) => {
+    const el = stepAnchor.el;
+    const n = BOARD.nodes[node];
+    if (!el || !n) return;
+    const [x, z] = toWorld(n.x, n.y);
+    projected.set(x, LAYER.highlight, z).project(camera);
+    const px = ((projected.x + 1) / 2) * size.width;
+    const py = ((1 - projected.y) / 2) * size.height;
+    el.style.transform = `translate(${px}px, ${py}px)`;
+  });
+  return null;
+}
+
 export function Highlights() {
   const game = useGame((s) => s.game);
   const autoRoute = useGame((s) => s.autoRoute);
@@ -276,6 +295,7 @@ export function Highlights() {
   const human = localActor(game, localPlayerId);
   if (!game || !human) return null;
   const kind = game.phase.kind;
+  const at = getPlayer(game, human).at;
   return (
     <group>
       {(showRoute || autoRoute) &&
@@ -283,7 +303,10 @@ export function Highlights() {
           <RoutePreview game={game} player={human} />
         )}
       {kind === "moving" && !autoRoute && forcedStep(game) === null && (
-        <StepChoices game={game} player={human} />
+        <>
+          <StepChoices game={game} player={human} />
+          {at !== null && <ArrowAnchor node={at} />}
+        </>
       )}
     </group>
   );

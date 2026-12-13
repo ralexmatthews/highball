@@ -11,7 +11,9 @@
   --wood: #24170d;
   --accent: #1f4e79;
   --gold: #c9971c;
-  --panel-w: clamp(200px, 27vw, 300px);
+  --panel-w: clamp(260px, 26vw, 320px);
+  --hud-gap: 10px;
+  --card-bg: rgba(248, 241, 223, 0.97);
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
@@ -59,10 +61,10 @@ button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 14px;
   border: 1.5px solid var(--ink);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--paper);
   font-weight: 700;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
@@ -94,9 +96,21 @@ button {
   color: inherit;
 }
 .btn.small {
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 36px;
+  padding: 4px 12px;
   font-size: 13px;
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
 }
 
 .badge {
@@ -312,36 +326,89 @@ button {
 
 .tools {
   position: absolute;
-  left: max(6px, var(--safe-l));
-  bottom: max(6px, var(--safe-b));
+  left: max(var(--hud-gap), var(--safe-l));
+  bottom: max(var(--hud-gap), var(--safe-b));
   display: flex;
-  gap: 6px;
+  gap: 10px;
 }
 .tool {
-  min-width: 40px;
-  min-height: 36px;
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
   border: 1.5px solid var(--ink);
-  border-radius: 9px;
-  background: rgba(243, 234, 211, 0.92);
-  font-weight: 800;
-  font-size: 13px;
+  border-radius: 24px;
+  background: var(--card-bg);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
 }
-.tool.on {
-  background: var(--accent);
-  color: #fff;
+
+.turn-pill {
+  position: absolute;
+  top: max(var(--hud-gap), var(--safe-t));
+  left: max(var(--hud-gap), var(--safe-l));
+  max-width: calc(
+    100% - var(--panel-w) - 3 * var(--hud-gap) - var(--safe-l) - var(--safe-r)
+  );
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px 0 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 22px;
+  background: var(--card-bg);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.turn-pill b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.turn-dot {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+.turn-cash {
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.turn-others {
+  display: flex;
+  gap: 5px;
+}
+.turn-other {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+.turn-other.active {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3.5px var(--ink);
+}
+.turn-other.out {
+  opacity: 0.3;
 }
 
 .road-card {
   position: absolute;
-  left: max(6px, var(--safe-l));
-  bottom: calc(max(6px, var(--safe-b)) + 46px);
-  width: min(300px, calc(100vw - var(--panel-w) - 30px));
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: rgba(243, 234, 211, 0.96);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
+  left: max(var(--hud-gap), var(--safe-l));
+  bottom: calc(max(var(--hud-gap), var(--safe-b)) + 58px);
+  width: min(320px, calc(100vw - var(--panel-w) - 40px));
+  max-height: calc(100% - 130px);
+  overflow-y: auto;
+  border: 1.5px solid var(--ink);
+  border-radius: 16px;
+  background: var(--card-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 .road-card-head {
   display: flex;
@@ -391,77 +458,110 @@ tr.clickable:hover {
   background: rgba(0, 0, 0, 0.05);
 }
 
+/* The action card: only as tall as the decision it holds. */
 .panel {
   position: absolute;
-  top: max(6px, var(--safe-t));
-  right: max(6px, var(--safe-r));
-  bottom: max(6px, var(--safe-b));
+  top: max(var(--hud-gap), var(--safe-t));
+  right: max(var(--hud-gap), var(--safe-r));
   width: var(--panel-w);
+  max-height: calc(100% - 2 * max(var(--hud-gap), var(--safe-b)));
   display: flex;
   flex-direction: column;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: rgba(243, 234, 211, 0.96);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
+  gap: 10px;
+  padding: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 18px;
+  background: var(--card-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.panel-head {
+.panel.status {
+  width: auto;
+  max-width: var(--panel-w);
+  padding: 0;
+  gap: 0;
+  border-radius: 22px;
+}
+.status-line {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 7px 10px;
-  border-bottom: 3px solid;
-  background: var(--paper-2);
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  text-align: left;
 }
-.panel-title {
-  font-weight: 800;
-  font-size: 14px;
+.status-text {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 10px 10px;
 }
 .fees-due {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: #8a1c14;
 }
 .roll-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 6px 10px 0;
 }
-.roll-who {
-  font-size: 11px;
-  opacity: 0.7;
+.panel .btn {
+  font-size: 15px;
 }
-.panel-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 10px 10px;
-  overflow-y: auto;
-  min-height: 0;
+.panel .btn.primary,
+.panel .btn.gold {
+  min-height: 52px;
+  font-size: 17px;
+  font-weight: 800;
 }
 .prompt {
-  font-size: 14px;
-  line-height: 1.3;
+  font-size: 15px;
+  line-height: 1.35;
 }
 .hint {
-  font-size: 12px;
+  font-size: 13px;
   opacity: 0.8;
 }
 .trip {
-  padding: 6px 8px;
-  border-radius: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
   background: #fffaf0;
   border: 1px solid rgba(0, 0, 0, 0.15);
 }
 .trip-route {
-  font-size: 14px;
+  font-size: 16px;
 }
-.trip-sub,
-.mini-trip {
-  font-size: 12px;
+.trip-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.trip-btn.on {
+  border: 2px solid var(--accent);
+  opacity: 1;
+}
+.trip-map {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.trip-sub {
+  font-size: 13px;
   opacity: 0.8;
 }
 .options {
@@ -476,14 +576,14 @@ tr.clickable:hover {
 .option {
   display: flex;
   align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 5px 8px;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 10px;
   border: 1.5px solid rgba(0, 0, 0, 0.35);
-  border-radius: 8px;
+  border-radius: 12px;
   background: #fffaf0;
   text-align: left;
-  font-size: 13px;
+  font-size: 15px;
 }
 .option:disabled {
   opacity: 0.4;
@@ -507,7 +607,7 @@ tr.clickable:hover {
   line-height: 1.15;
 }
 .opt-sub {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   opacity: 0.8;
 }
@@ -522,7 +622,7 @@ tr.clickable:hover {
   opacity: 0.75;
 }
 .opt-fee {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -588,24 +688,27 @@ tr.clickable:hover {
 /* ---------- toasts ---------- */
 .toasts {
   position: absolute;
-  top: calc(max(6px, var(--safe-t)) + 48px);
-  left: max(8px, var(--safe-l));
-  right: calc(var(--panel-w) + 16px + var(--safe-r));
+  top: calc(max(var(--hud-gap), var(--safe-t)) + 56px);
+  left: max(var(--hud-gap), var(--safe-l));
+  right: calc(var(--panel-w) + 2 * var(--hud-gap) + var(--safe-r));
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
   pointer-events: none;
 }
 .toast {
   display: flex;
   align-items: center;
-  max-width: 100%;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: rgba(30, 20, 10, 0.86);
+  max-width: min(520px, 100%);
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(30, 20, 10, 0.9);
   color: #fdf3dc;
-  font-size: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
   animation: toast-in 0.2s ease-out;
 }
 .toast-payout,
@@ -651,8 +754,8 @@ tr.clickable:hover {
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 18px;
   background: var(--paper);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   overflow: hidden;
@@ -661,7 +764,7 @@ tr.clickable:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: 2px 4px 2px 16px;
   background: var(--paper-2);
   border-bottom: 1px solid rgba(0, 0, 0, 0.2);
 }
@@ -790,34 +893,19 @@ tr.clickable:hover {
 }
 
 @media (max-height: 430px) {
-  .road-card {
-    width: min(250px, calc(100vw - var(--panel-w) - 30px));
-  }
-  .road-card-head {
-    padding: 3px 4px 3px 8px;
-    border-bottom-width: 2px;
-  }
-  .road-card-code {
+  .road-card-code,
+  .road-card-cities {
     display: none;
   }
   .road-card-facts {
-    gap: 0 8px;
-    padding: 4px 8px 2px;
-    font-size: 11.5px;
-  }
-  .road-card-cities {
-    padding: 1px 8px 5px;
-    font-size: 11px;
-    max-height: 30px;
+    gap: 0 10px;
+    padding: 6px 12px 4px;
   }
   .menu-card {
     padding: 10px 14px;
   }
   .menu-grid {
     gap: 6px 14px;
-  }
-  .btn {
-    min-height: 36px;
   }
 }
 
@@ -1631,4 +1719,67 @@ form.join-code {
   font-size: 11px;
   font-weight: 600;
   opacity: 0.7;
+}
+
+.road-card-buy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-top: 1px solid rgba(0, 0, 0, 0.15);
+  background: #fffaf0;
+}
+.road-card-cash {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.road-card-buy .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.sheet-links {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Move choices drawn around the train on the map. */
+.step-arrows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.hud > .step-arrows {
+  pointer-events: none;
+}
+.step-arrow {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: #fff8e6;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+.step-arrow:active {
+  background: #fff0c8;
+}
+.step-arrow .road-swatch.dir {
+  width: 34px;
+  height: 34px;
+}
+.menu-sheet .seg button {
+  min-width: 56px;
+  min-height: 44px;
 }

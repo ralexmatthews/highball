@@ -1,11 +1,18 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { CanvasTexture, Group, SRGBColorSpace, Vector3 } from "three";
+import {
+  CanvasTexture,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  SRGBColorSpace,
+  Vector3,
+} from "three";
 import { BOARD, cityPoint, type NodeId } from "../data/board.ts";
-import type { Player } from "../engine/index.ts";
+import { targetCity, type Player } from "../engine/index.ts";
 import { useGame } from "../store/gameStore.ts";
 import { PLAYER_HEX } from "./colors.ts";
-import { toWorld } from "./coords.ts";
+import { LAYER, toWorld } from "./coords.ts";
 import { tokenMotion } from "./shared.ts";
 import { tokenGeometry } from "./tokenShapes.ts";
 
@@ -176,18 +183,62 @@ function Disc({
   );
 }
 
-function HomeRing({ city, color }: { city: string; color: string }) {
-  const [x, z] = toWorld(...cityPoint(city));
+// Rings that ripple out from a point, sized to stay visible at any zoom.
+function Beacon({ x, z, color }: { x: number; z: number; color: string }) {
+  const group = useRef<Group>(null);
+  const rings = useRef<(Mesh | null)[]>([]);
+  useFrame(({ camera }) => {
+    const g = group.current;
+    if (!g) return;
+    g.scale.setScalar(camera.position.distanceTo(g.position) / 4);
+    const t = performance.now() / 1400;
+    rings.current.forEach((m, i) => {
+      if (!m) return;
+      const phase = (t + i / BEACON_RINGS) % 1;
+      m.scale.setScalar(0.4 + phase * 1.6);
+      (m.material as MeshBasicMaterial).opacity = 0.9 * (1 - phase);
+    });
+  });
   return (
-    <mesh position={[x, 0.004, z]} rotation-x={-Math.PI / 2}>
-      <ringGeometry args={[0.055, 0.075, 32]} />
-      <meshBasicMaterial
-        color={color}
-        transparent
-        opacity={0.9}
-        depthWrite={false}
-      />
-    </mesh>
+    <group ref={group} position={[x, LAYER.highlight, z]}>
+      <mesh rotation-x={-Math.PI / 2} renderOrder={7}>
+        <ringGeometry args={[0.045, 0.062, 40]} />
+        <meshBasicMaterial color={color} depthWrite={false} />
+      </mesh>
+      {Array.from({ length: BEACON_RINGS }, (_, i) => (
+        <mesh
+          key={i}
+          ref={(m) => void (rings.current[i] = m)}
+          rotation-x={-Math.PI / 2}
+          renderOrder={7}
+        >
+          <ringGeometry args={[0.06, 0.075, 40]} />
+          <meshBasicMaterial color={color} transparent depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+const BEACON_RINGS = 2;
+
+// While the route overview is on, marks where the local player's train is and where it's going.
+function OverviewMarks() {
+  const on = useGame((s) => s.overview);
+  const game = useGame((s) => s.game);
+  const me = useGame((s) => s.localPlayerId);
+  const p = game?.players.find((x) => x.id === me);
+  const dest = p && targetCity(p);
+  const node = p?.at == null ? null : BOARD.nodes[p.at];
+  if (!on || !p || !dest || !node) return null;
+  const hex = PLAYER_HEX[p.color];
+  const [tx, tz] = toWorld(node.x, node.y);
+  const [dx, dz] = toWorld(...cityPoint(dest));
+  return (
+    <>
+      <Beacon x={tx} z={tz} color={hex} />
+      <Beacon x={dx} z={dz} color={hex} />
+    </>
   );
 }
 
@@ -233,13 +284,9 @@ export function Pieces() {
       {live.map((p) => {
         const here = p.at === null ? [] : (byNode.get(p.at) ?? []);
         const offset = slotOffset(here.indexOf(p.id), here.length);
-        return (
-          <group key={p.id}>
-            <Token player={p} offset={offset} grain={grain} />
-            {p.home && <HomeRing city={p.home} color={PLAYER_HEX[p.color]} />}
-          </group>
-        );
+        return <Token key={p.id} player={p} offset={offset} grain={grain} />;
       })}
+      <OverviewMarks />
       {discs.map((d) => (
         <Disc
           key={d.key}

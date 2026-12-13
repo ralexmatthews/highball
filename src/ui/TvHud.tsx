@@ -120,7 +120,7 @@ export function TvHud() {
     <div className="hud tv-hud">
       <PlayerStrip game={game} className="tv" />
       <RoomChip />
-      <Toasts game={game} />
+      <Toasts everyone />
       <div className="tv-bottom">
         <StandInBanner tv />
         <StatusBar game={game} />

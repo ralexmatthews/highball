@@ -2,13 +2,9 @@ import { MapControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import { PerspectiveCamera, Vector2, Vector3 } from "three";
-import { BOARD } from "../data/board.ts";
-import { currentPlayer } from "../engine/index.ts";
-import {
-  highlightedRailroads,
-  MAX_VIEW_ANGLE,
-  useGame,
-} from "../store/gameStore.ts";
+import { BOARD, cityPoint } from "../data/board.ts";
+import { currentPlayer, targetCity, type GameState } from "../engine/index.ts";
+import { MAX_VIEW_ANGLE, useGame } from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
 import { tokenMotion } from "./shared.ts";
 import {
@@ -41,11 +37,11 @@ const TV_ZOOM = 0.7;
 // Height of the railroad card plus toolbar, in px.
 const CARD_CLEAR_PX = 210;
 
-// Fraction of the screen width covered by the action panel (matches --panel-w in CSS).
+// Fraction of the screen width covered by the action card (matches --panel-w in CSS).
 // The TV has no panel.
 function panelFraction(width: number): number {
   if (useNet.getState().route.kind === "tv") return 0;
-  const panel = Math.min(300, Math.max(200, width * 0.27)) + 12;
+  const panel = Math.min(320, Math.max(260, width * 0.26)) + 20;
   return Math.min(0.5, panel / width);
 }
 
@@ -116,10 +112,30 @@ function railroadsRect(ids: readonly string[]) {
   return Number.isFinite(r.x0) ? r : null;
 }
 
+// Smallest map-unit span the overview frames, so a short trip doesn't zoom in too far.
+const OVERVIEW_MIN_SPAN = 140;
+
+// The local player's train and destination, padded out to a minimum size.
+function overviewRect(game: GameState, me: string | null) {
+  const p = game.players.find((x) => x.id === me);
+  const dest = p && targetCity(p);
+  const node = p?.at == null ? null : BOARD.nodes[p.at];
+  if (!dest || !node) return null;
+  const [dx, dy] = cityPoint(dest);
+  const grow = (a: number, b: number) => {
+    const pad = Math.max(0, OVERVIEW_MIN_SPAN - Math.abs(a - b)) / 2;
+    return [Math.min(a, b) - pad, Math.max(a, b) + pad] as const;
+  };
+  const [x0, x1] = grow(node.x, dx);
+  const [y0, y1] = grow(node.y, dy);
+  return { x0, y0, x1, y1 };
+}
+
 export function CameraRig() {
   const controls = useRef<ComponentRef<typeof MapControls>>(null);
   const focusSeq = useGame((s) => s.focusSeq);
   const frameSeq = useGame((s) => s.frameSeq);
+  const overview = useGame((s) => s.overview);
   const getThree = useThree((s) => s.get);
   const size = useThree((s) => s.size);
   const tv = useNet((s) => s.route.kind === "tv");
@@ -240,7 +256,7 @@ export function CameraRig() {
 
   // Keep the current player's train in view while it moves.
   function follow() {
-    if (followPaused.current) return;
+    if (followPaused.current || useGame.getState().overview) return;
     const game = useGame.getState().game;
     const m = game && tokenMotion.get(currentPlayer(game).id);
     if (!m?.moving) return;
@@ -256,7 +272,7 @@ export function CameraRig() {
     followPaused.current = false;
     panned.current = 0;
     const game = useGame.getState().game;
-    if (!game || focusSeq === 0) return;
+    if (!game || focusSeq === 0 || useGame.getState().overview) return;
     const p = currentPlayer(game);
     const node = p.at === null ? null : BOARD.nodes[p.at];
     if (!node) return;
@@ -271,12 +287,29 @@ export function CameraRig() {
   }, [focusSeq]);
 
   useEffect(() => {
-    // A just-picked railroad gets framed on its own; otherwise the whole network.
     const st = useGame.getState();
-    const ids = st.selectedRailroad
-      ? [st.selectedRailroad]
-      : highlightedRailroads(st);
-    const rect = ids.length && frameSeq > 0 ? railroadsRect(ids) : null;
+    const rect =
+      overview && st.game ? overviewRect(st.game, st.localPlayerId) : null;
+    const { camera, size: view } = getThree();
+    if (!rect || !(camera instanceof PerspectiveCamera)) return;
+    followPaused.current = false;
+    const fit = fitRect(
+      camera,
+      view.width,
+      view.height,
+      rect,
+      1.35,
+      appliedTilt.current,
+    );
+    goal.current = {
+      target: fit.target,
+      distance: Math.min(fit.distance, maxDistance.current),
+    };
+  }, [overview, getThree]);
+
+  useEffect(() => {
+    const id = useGame.getState().selectedRailroad;
+    const rect = id && frameSeq > 0 ? railroadsRect([id]) : null;
     const { camera, size: view } = getThree();
     if (!rect || !(camera instanceof PerspectiveCamera)) return;
     const clear = Math.min(0.45, CARD_CLEAR_PX / view.height);

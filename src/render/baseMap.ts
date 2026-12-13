@@ -28,7 +28,8 @@ export type StatesTopology = Topology & {
   };
 };
 
-const WATER = "#b8cdd3";
+// Classic has no board edge: the water runs on past the map as the scene background.
+export const WATER = "#b8cdd3";
 const PAPER = "#efe6cf";
 const INK = "#3b2a1a";
 
@@ -116,21 +117,6 @@ function clipTo(ctx: CanvasRenderingContext2D, piece: Piece) {
   }
 }
 
-function speckle(ctx: CanvasRenderingContext2D, w: number, h: number) {
-  // Cheap deterministic paper grain.
-  let seed = 7;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  ctx.save();
-  for (let i = 0; i < (w * h) / 900; i++) {
-    ctx.fillStyle = `rgba(90,70,40,${0.02 + rand() * 0.04})`;
-    ctx.fillRect(rand() * w, rand() * h, 1 + rand() * 2, 1 + rand() * 2);
-  }
-  ctx.restore();
-}
-
 // Draws the printed board. With `imagery` (the baked Blue Marble), it's the realistic style.
 export function drawBaseMap(
   topo: StatesTopology,
@@ -151,7 +137,6 @@ export function drawBaseMap(
   if (!imagery) {
     ctx.fillStyle = WATER;
     ctx.fillRect(0, 0, width, height);
-    speckle(ctx, width, height);
   }
 
   ctx.setTransform(k, 0, 0, k, -BOARD_MIN_X * k, -BOARD_MIN_Y * k);
@@ -256,10 +241,12 @@ export function drawBaseMap(
 
   drawTitle(ctx);
   drawLegend(ctx);
-  // Border frame.
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(BOARD_MIN_X + 4, BOARD_MIN_Y + 4, boardW - 8, boardH - 8);
+  if (imagery) {
+    // Border frame.
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(BOARD_MIN_X + 4, BOARD_MIN_Y + 4, boardW - 8, boardH - 8);
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   return canvas;
 }

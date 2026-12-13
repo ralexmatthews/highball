@@ -2,7 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D } from "three";
 import { BOARD } from "../data/board.ts";
-import { highlightedRailroads, useGame } from "../store/gameStore.ts";
+import { myRailroads, useGame } from "../store/gameStore.ts";
 import { useMapStyle } from "../store/mapStyle.ts";
 import { PLAYER_HEX } from "./colors.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
@@ -54,8 +54,23 @@ function placeMarks(
   }
 }
 
+// Railroads with an owner, sorted and joined, when this device colors them by owner.
+function useOwnedKey(): string {
+  const show = useGame((s) => s.prefs.showOwners);
+  const owners = useGame((s) => s.game?.owners);
+  if (!show || !owners) return "";
+  return Object.keys(owners)
+    .filter((id) => owners[id] != null)
+    .sort()
+    .join(",");
+}
+
 export function Tracks() {
-  const marks = useMemo(() => buildTrackMarks(), []);
+  const ownedKey = useOwnedKey();
+  const marks = useMemo(
+    () => buildTrackMarks(BOARD, new Set(ownedKey ? ownedKey.split(",") : [])),
+    [ownedKey],
+  );
   const realistic = useMapStyle() === "realistic";
   const circles = useRef<InstancedMesh>(null);
   const rects = useRef<InstancedMesh>(null);
@@ -76,86 +91,153 @@ export function Tracks() {
     );
   }, [marks, realistic]);
 
+  // Remounted when ownership changes, since an instanced mesh's capacity is fixed.
   return (
     <group>
-      {realistic && (
-        <>
-          <instancedMesh
-            ref={casingCircles}
-            args={[circleGeo, undefined, marks.circles.length]}
-            renderOrder={0.5}
-          >
-            <meshBasicMaterial color={CASING} depthWrite={false} />
-          </instancedMesh>
-          <instancedMesh
-            ref={casingRects}
-            args={[rectGeo, undefined, marks.rects.length]}
-            renderOrder={0.5}
-          >
-            <meshBasicMaterial color={CASING} depthWrite={false} />
-          </instancedMesh>
-        </>
+      <group key={`marks:${ownedKey}`}>
+        {realistic && (
+          <>
+            <instancedMesh
+              ref={casingCircles}
+              args={[circleGeo, undefined, marks.circles.length]}
+              renderOrder={0.5}
+            >
+              <meshBasicMaterial color={CASING} depthWrite={false} />
+            </instancedMesh>
+            <instancedMesh
+              ref={casingRects}
+              args={[rectGeo, undefined, marks.rects.length]}
+              renderOrder={0.5}
+            >
+              <meshBasicMaterial color={CASING} depthWrite={false} />
+            </instancedMesh>
+          </>
+        )}
+        <instancedMesh
+          ref={circles}
+          args={[circleGeo, undefined, marks.circles.length]}
+          renderOrder={2}
+        >
+          <meshBasicMaterial depthWrite={false} />
+        </instancedMesh>
+        <instancedMesh
+          ref={rects}
+          args={[rectGeo, undefined, marks.rects.length]}
+          renderOrder={2}
+        >
+          <meshBasicMaterial depthWrite={false} />
+        </instancedMesh>
+      </group>
+      {ownedKey && (
+        <Ownership key={`owned:${ownedKey}`} ids={ownedKey.split(",")} />
       )}
-      <instancedMesh
-        ref={circles}
-        args={[circleGeo, undefined, marks.circles.length]}
-        renderOrder={2}
-      >
-        <meshBasicMaterial depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh
-        ref={rects}
-        args={[rectGeo, undefined, marks.rects.length]}
-        renderOrder={2}
-      >
-        <meshBasicMaterial depthWrite={false} />
-      </instancedMesh>
-      <Ownership />
-      <Selection />
+      <Highlight />
     </group>
   );
 }
 
-function Ownership() {
-  const show = useGame((s) => s.showOwnership);
+// Owned railroads: a thick solid line in the owner's color over a dark outline.
+const OWNED_WIDTH = 1.8;
+const OWNED_CASING = 0.5;
+
+function Ownership({ ids }: { ids: string[] }) {
   const owners = useGame((s) => s.game?.owners);
   const players = useGame((s) => s.game?.players);
-  const mesh = useRef<InstancedMesh>(null);
-  const owned = useMemo(
-    () => (owners ? BOARD.edges.filter((e) => owners[e.railroad] != null) : []),
-    [owners],
-  );
+  const bars = useRef<InstancedMesh>(null);
+  const joints = useRef<InstancedMesh>(null);
+  const casingBars = useRef<InstancedMesh>(null);
+  const casingJoints = useRef<InstancedMesh>(null);
+  const edges = useMemo(() => {
+    const want = new Set(ids);
+    return BOARD.edges.filter((e) => want.has(e.railroad));
+  }, [ids]);
 
   useLayoutEffect(() => {
-    const m = mesh.current;
-    if (!m || !players || !owners) return;
-    owned.forEach((e, i) => {
-      const [x1, y1, x2, y2] = edgeSegment(BOARD, e);
-      const [ax, az] = toWorld(x1, y1);
-      const [bx, bz] = toWorld(x2, y2);
-      dummy.position.set((ax + bx) / 2, LAYER.ownership, (az + bz) / 2);
-      dummy.rotation.set(0, -Math.atan2(bz - az, bx - ax), 0);
-      dummy.scale.set(Math.hypot(bx - ax, bz - az), 1, 2.6 * S);
-      dummy.updateMatrix();
-      m.setMatrixAt(i, dummy.matrix);
-      const owner = players.find((p) => p.id === owners[e.railroad]);
-      m.setColorAt(i, color.set(owner ? PLAYER_HEX[owner.color] : "#000"));
-    });
-    m.count = owned.length;
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }, [owned, owners, players]);
+    if (!players || !owners) return;
+    const hexOf = (railroad: string) => {
+      const owner = players.find((p) => p.id === owners[railroad]);
+      return owner ? PLAYER_HEX[owner.color] : "#000";
+    };
+    const place = (
+      barMesh: InstancedMesh | null,
+      jointMesh: InstancedMesh | null,
+      width: number,
+      colored: boolean,
+    ) => {
+      if (!barMesh || !jointMesh) return;
+      edges.forEach((e, i) => {
+        const [x1, y1, x2, y2] = edgeSegment(BOARD, e);
+        const [ax, az] = toWorld(x1, y1);
+        const [bx, bz] = toWorld(x2, y2);
+        dummy.position.set((ax + bx) / 2, LAYER.ownership, (az + bz) / 2);
+        dummy.rotation.set(0, -Math.atan2(bz - az, bx - ax), 0);
+        dummy.scale.set(Math.hypot(bx - ax, bz - az), 1, width * S);
+        dummy.updateMatrix();
+        barMesh.setMatrixAt(i, dummy.matrix);
+        // Round caps at both ends fill the gaps where the line bends.
+        [
+          [ax, az],
+          [bx, bz],
+        ].forEach(([x, z], k) => {
+          dummy.position.set(x ?? 0, LAYER.ownership, z ?? 0);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.setScalar((width / 2) * S);
+          dummy.updateMatrix();
+          jointMesh.setMatrixAt(i * 2 + k, dummy.matrix);
+        });
+        if (colored) {
+          color.set(hexOf(e.railroad));
+          barMesh.setColorAt(i, color);
+          jointMesh.setColorAt(i * 2, color);
+          jointMesh.setColorAt(i * 2 + 1, color);
+        }
+      });
+      for (const m of [barMesh, jointMesh]) {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
+    };
+    place(
+      casingBars.current,
+      casingJoints.current,
+      OWNED_WIDTH + OWNED_CASING,
+      false,
+    );
+    place(bars.current, joints.current, OWNED_WIDTH, true);
+  }, [edges, owners, players]);
 
-  if (!show || owned.length === 0) return null;
+  if (edges.length === 0) return null;
   return (
-    <instancedMesh
-      key={owned.length}
-      ref={mesh}
-      args={[rectGeo, undefined, owned.length]}
-      renderOrder={1}
-    >
-      <meshBasicMaterial transparent opacity={0.55} depthWrite={false} />
-    </instancedMesh>
+    <group>
+      <instancedMesh
+        ref={casingBars}
+        args={[rectGeo, undefined, edges.length]}
+        renderOrder={1}
+      >
+        <meshBasicMaterial color={CASING} depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh
+        ref={casingJoints}
+        args={[circleGeo, undefined, edges.length * 2]}
+        renderOrder={1}
+      >
+        <meshBasicMaterial color={CASING} depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh
+        ref={bars}
+        args={[rectGeo, undefined, edges.length]}
+        renderOrder={1.5}
+      >
+        <meshBasicMaterial depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh
+        ref={joints}
+        args={[circleGeo, undefined, edges.length * 2]}
+        renderOrder={1.5}
+      >
+        <meshBasicMaterial depthWrite={false} />
+      </instancedMesh>
+    </group>
   );
 }
 
@@ -182,32 +264,45 @@ function placeBars(mesh: InstancedMesh | null, segs: Seg[], width: number) {
   mesh.instanceMatrix.needsUpdate = true;
 }
 
-// Highlighter band under the selected railroad's track (or the human's whole network), and a ring
-// around each one's legend card.
-function Selection() {
+// The local player's network (steady) and the selected railroad (pulsing).
+function Highlight() {
   const selected = useGame((s) => s.selectedRailroad);
-  const showMyNetwork = useGame((s) => s.showMyNetwork);
+  const highlightMine = useGame((s) => s.prefs.highlightMine);
   const game = useGame((s) => s.game);
   const localPlayerId = useGame((s) => s.localPlayerId);
-  const key = game
-    ? highlightedRailroads({
-        game,
-        selectedRailroad: selected,
-        showMyNetwork,
-        localPlayerId,
-      })
-        .sort()
-        .join(",")
-    : "";
+  const mine =
+    highlightMine && game
+      ? myRailroads(game, localPlayerId).sort().join(",")
+      : "";
+  return (
+    <>
+      {mine && <Glow key={`mine:${mine}`} ids={mine} pulse={false} />}
+      {selected && <Glow key={`sel:${selected}`} ids={selected} pulse />}
+    </>
+  );
+}
+
+// Highlighter band under railroads' track, and a ring around each one's legend card.
+function Glow({ ids: key, pulse }: { ids: string; pulse: boolean }) {
   const bars = useRef<InstancedMesh>(null);
   const joints = useRef<InstancedMesh>(null);
   const ringBars = useRef<InstancedMesh>(null);
   const glow = useMemo(
-    () => new MeshBasicMaterial({ depthWrite: false, toneMapped: false }),
+    () =>
+      new MeshBasicMaterial({
+        depthWrite: false,
+        toneMapped: false,
+        color: GLOW_A,
+      }),
     [],
   );
   const ringMat = useMemo(
-    () => new MeshBasicMaterial({ depthWrite: false, toneMapped: false }),
+    () =>
+      new MeshBasicMaterial({
+        depthWrite: false,
+        toneMapped: false,
+        color: RING_A,
+      }),
     [],
   );
   useEffect(
@@ -219,7 +314,6 @@ function Selection() {
   );
 
   const shape = useMemo(() => {
-    if (!key) return null;
     const ids = new Set(key.split(","));
     const track: Seg[] = BOARD.edges
       .filter((e) => ids.has(e.railroad))
@@ -240,7 +334,6 @@ function Selection() {
   }, [key]);
 
   useLayoutEffect(() => {
-    if (!shape) return;
     placeBars(bars.current, shape.track, GLOW_WIDTH);
     placeBars(ringBars.current, shape.ring, RING_WIDTH);
     // Round joints fill the gaps where the track bends.
@@ -258,24 +351,24 @@ function Selection() {
   }, [shape]);
 
   useFrame(() => {
-    if (!key) return;
+    if (!pulse) return;
     const t = 0.5 + Math.sin(performance.now() / 260) * 0.5;
     glow.color.lerpColors(GLOW_A, GLOW_B, t);
     ringMat.color.lerpColors(RING_A, RING_B, t);
   });
 
-  if (!shape || shape.track.length === 0) return null;
+  if (shape.track.length === 0) return null;
   return (
-    <group key={key}>
+    <group>
       <instancedMesh
         ref={bars}
         args={[rectGeo, glow, shape.track.length]}
-        renderOrder={1}
+        renderOrder={0.8}
       />
       <instancedMesh
         ref={joints}
         args={[circleGeo, glow, shape.track.length]}
-        renderOrder={1}
+        renderOrder={0.8}
       />
       {shape.ring.length > 0 && (
         <instancedMesh

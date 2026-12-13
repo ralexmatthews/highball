@@ -35,17 +35,22 @@ import { money } from "./format.ts";
 import { RoadSwatch } from "./RoadSwatch.tsx";
 import { actorStatus } from "./status.ts";
 import { useNet } from "../store/netStore.ts";
+import { ChevronIcon } from "./icons.tsx";
 
 function cityName(id: City | null): string {
   return id ? getCity(id).name : "—";
 }
 
+// The local player's trip card doubles as the route overview button.
 function TripInfo({ p, declareAmount }: { p: Player; declareAmount: number }) {
+  const mine = useGame((s) => s.localPlayerId === p.id);
+  const overview = useGame((s) => s.overview);
+  const toggleOverview = useGame((s) => s.toggleOverview);
   const target = targetCity(p);
   if (!target) return null;
   const from = p.declaredFrom ?? p.origin;
-  return (
-    <div className="trip">
+  const body = (
+    <>
       {p.declared ? (
         <>
           <div className="trip-route">
@@ -67,7 +72,21 @@ function TripInfo({ p, declareAmount }: { p: Player; declareAmount: number }) {
           )}
         </>
       )}
-    </div>
+    </>
+  );
+  if (!mine) return <div className="trip">{body}</div>;
+  return (
+    <button
+      type="button"
+      className={`trip trip-btn${overview ? " on" : ""}`}
+      aria-pressed={overview}
+      onClick={toggleOverview}
+    >
+      {body}
+      <span className="trip-map">
+        {overview ? "Back to my train" : "Show on map"}
+      </span>
+    </button>
   );
 }
 
@@ -103,7 +122,7 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
       {forced === null && !autoRoute ? (
         <>
           <div className="hint">
-            Pick a line (or tap a marker on the board):
+            Pick a railroad here or tap an arrow on the map.
           </div>
           <div className="options">
             {steps.map((eid) => {
@@ -168,9 +187,6 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
   );
 }
 
-type Pick =
-  { kind: "train"; train: TrainKind } | { kind: "railroad"; id: string };
-
 const TRAIN_INFO: Record<
   "express" | "superchief",
   { name: string; text: string }
@@ -188,19 +204,21 @@ const TRAIN_INFO: Record<
 function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
   const dispatch = useGame((s) => s.dispatch);
   const select = useGame((s) => s.selectRailroad);
-  const [pick, setPick] = useState<Pick | null>(null);
+  // The railroad pick is the board selection, so tapping track picks it here too.
+  const selected = useGame((s) => s.selectedRailroad);
+  const [trainPick, setTrainPick] = useState<TrainKind | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const roads = bankRailroads(game)
     .map(getRailroad)
     .sort((a, b) => a.price - b.price);
 
-  const choose = (next: Pick) => {
-    const same =
-      pick?.kind === next.kind &&
-      (next.kind === "train"
-        ? pick.kind === "train" && pick.train === next.train
-        : pick.kind === "railroad" && pick.id === next.id);
-    setPick(same ? null : next);
-    select(!same && next.kind === "railroad" ? next.id : null, { frame: true });
+  const chooseTrain = (t: TrainKind) => {
+    setTrainPick(trainPick === t ? null : t);
+    select(null);
+  };
+  const chooseRailroad = (id: string) => {
+    setTrainPick(null);
+    select(selected === id ? null : id, { frame: true });
   };
   const buy = (action: Action) => {
     select(null);
@@ -237,17 +255,20 @@ function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
 
   return (
     <>
-      <div className="prompt">Buy one item, or skip.</div>
+      <div className="prompt">Buy one railroad or train, or skip.</div>
+      {roads.length > 0 && (
+        <div className="hint">Tap a railroad on the map to see it.</div>
+      )}
       <div className="options">
         {trains.map((t) => {
           const price = t === "express" ? EXPRESS_PRICE : SUPERCHIEF_PRICE;
-          const on = pick?.kind === "train" && pick.train === t;
+          const on = trainPick === t && selected === null;
           return (
             <Fragment key={t}>
               <button
                 type="button"
                 className={`option${on ? " selected" : ""}`}
-                onClick={() => choose({ kind: "train", train: t })}
+                onClick={() => chooseTrain(t)}
               >
                 <span className="opt-main">{TRAIN_INFO[t].name}</span>
                 <span className="opt-fee">{money(price)}</span>
@@ -265,14 +286,35 @@ function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
             </Fragment>
           );
         })}
-        {roads.map((r) => {
-          const on = pick?.kind === "railroad" && pick.id === r.id;
+      </div>
+      <div className="row">
+        {roads.length > 0 && (
+          <button
+            type="button"
+            className="btn"
+            aria-expanded={listOpen}
+            onClick={() => setListOpen(!listOpen)}
+          >
+            {listOpen ? "Hide list" : "Browse list"}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          onClick={() => buy({ type: "skipPurchase", player: p.id })}
+        >
+          Skip
+        </button>
+      </div>
+      <div className="options">
+        {(listOpen ? roads : []).map((r) => {
+          const on = selected === r.id;
           return (
             <Fragment key={r.id}>
               <button
                 type="button"
                 className={`option${on ? " selected" : ""}`}
-                onClick={() => choose({ kind: "railroad", id: r.id })}
+                onClick={() => chooseRailroad(r.id)}
                 title={r.name}
               >
                 <RoadSwatch road={r} />
@@ -286,8 +328,8 @@ function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
                   r.price,
                   canBuyRailroad(game, p, r.id),
                   <p>
-                    {r.cities.length} cities, {r.dots} spaces of track. Shown on
-                    the board.
+                    {r.cities.length} cities, {r.dots} spaces long. Shown on the
+                    board.
                   </p>,
                   { type: "buyRailroad", player: p.id, railroad: r.id },
                 )}
@@ -295,13 +337,6 @@ function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
           );
         })}
       </div>
-      <button
-        type="button"
-        className="btn"
-        onClick={() => buy({ type: "skipPurchase", player: p.id })}
-      >
-        Skip
-      </button>
     </>
   );
 }
@@ -579,60 +614,62 @@ export function ActionPanel() {
   );
   if (!game) return null;
   const who = actor(game);
-  const me = game.players.find((p) => p.id === localPlayerId);
-  const turnPlayer = currentPlayer(game);
   const acting = who ? getPlayer(game, who) : null;
+  if (!acting) return null;
+  if (acting.id !== localPlayerId)
+    return <StatusCard key={game.current} game={game} acting={acting} />;
   const owedNow = feesOwed(game).reduce((a, d) => a + d.amount, 0);
-  const lastRoller = game.lastRoll
-    ? getPlayer(game, game.lastRoll.player)
-    : null;
-
+  const myRoll = game.lastRoll?.player === localPlayerId ? game.lastRoll : null;
   return (
     <aside className="panel">
-      <div
-        className="panel-head"
-        style={{ borderColor: PLAYER_HEX[turnPlayer.color] }}
-      >
-        <span
-          className="dot"
-          style={{ background: PLAYER_HEX[turnPlayer.color] }}
-        />
-        <span className="panel-title">
-          {turnPlayer.id === localPlayerId
-            ? "Your turn"
-            : `${turnPlayer.name}'s turn`}
-        </span>
-        {owedNow > 0 && (
-          <span className="fees-due" title="User fees, paid on arrival">
-            fees {money(owedNow)} due
-          </span>
-        )}
-      </div>
-      {game.lastRoll && (
+      {(myRoll || owedNow > 0) && (
         <div className="roll-row">
-          <Dice roll={game.lastRoll} />
-          {lastRoller && <span className="roll-who">{lastRoller.name}</span>}
+          {myRoll && <Dice roll={myRoll} />}
+          {owedNow > 0 && (
+            <span className="fees-due" title="User fees, paid on arrival">
+              Fees due on arrival: {money(owedNow)}
+            </span>
+          )}
         </div>
       )}
-      <div className="panel-body">
-        {acting && acting.id === localPlayerId ? (
-          <fieldset className="controls" disabled={busy}>
-            <HumanControls game={game} p={acting} />
-          </fieldset>
-        ) : acting ? (
-          <>
-            {acting.id === turnPlayer.id && (
-              <TripInfo p={acting} declareAmount={game.options.declareAmount} />
-            )}
-            <div className="hint">{actorStatus(game, acting)}</div>
-          </>
-        ) : null}
-        {me && acting && acting.id !== me.id && me.destination && (
-          <div className="mini-trip">
-            Your trip: {cityName(me.origin)} → {cityName(targetCity(me))}
-          </div>
-        )}
-      </div>
+      <fieldset className="controls" disabled={busy}>
+        <HumanControls game={game} p={acting} />
+      </fieldset>
+    </aside>
+  );
+}
+
+// Someone else is acting: one line saying so, which opens to their trip and yours.
+function StatusCard({ game, acting }: { game: GameState; acting: Player }) {
+  const [open, setOpen] = useState(false);
+  const localPlayerId = useGame((s) => s.localPlayerId);
+  const me = game.players.find((p) => p.id === localPlayerId);
+  const turnPlayer = currentPlayer(game);
+  return (
+    <aside className="panel status">
+      <button
+        type="button"
+        className="status-line"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span
+          className="turn-dot"
+          style={{ background: PLAYER_HEX[acting.color] }}
+        />
+        <span className="status-text">{actorStatus(game, acting)}</span>
+        <ChevronIcon open={open} />
+      </button>
+      {open && (
+        <div className="status-body">
+          {acting.id === turnPlayer.id && (
+            <TripInfo p={acting} declareAmount={game.options.declareAmount} />
+          )}
+          {me?.destination && (
+            <TripInfo p={me} declareAmount={game.options.declareAmount} />
+          )}
+        </div>
+      )}
     </aside>
   );
 }

@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { BOARD, getRailroad } from "../data/board.ts";
 import { getCity } from "../data/cities.ts";
 import {
+  actor,
+  bankRailroads,
+  canBuyRailroad,
   cashThreshold,
   cashVisible,
   fullRate,
@@ -15,7 +18,7 @@ import {
 import { PLAYER_HEX } from "../render/colors.ts";
 import { useGame } from "../store/gameStore.ts";
 import { ActionPanel } from "./ActionPanel.tsx";
-import { money, shortMoney } from "./format.ts";
+import { money, railroadCount, shortMoney } from "./format.ts";
 import { TokenIcon } from "./TokenIcon.tsx";
 import { RoadSwatch } from "./RoadSwatch.tsx";
 import {
@@ -24,6 +27,9 @@ import {
   RoomMapStyleField,
 } from "./MapStyleField.tsx";
 import { ViewAngleField } from "./ViewAngleField.tsx";
+import { CloseIcon, MenuIcon, TargetIcon } from "./icons.tsx";
+import { StepArrows } from "./StepArrows.tsx";
+import { BoardDisplayFields } from "./BoardDisplayFields.tsx";
 import { RoomSheet } from "./RoomSheet.tsx";
 import { StandInBanner } from "./StandIn.tsx";
 import { useNet } from "../store/netStore.ts";
@@ -69,12 +75,49 @@ export function PlayerStrip({
             </span>
             <span className="chip-cash">
               {p.out ? "out" : cashText(game, viewer, p, shortMoney)} ·{" "}
-              {ownedRailroads(game, p.id).length} RR
+              {railroadCount(ownedRailroads(game, p.id).length)}
             </span>
           </span>
         </button>
       ))}
     </div>
+  );
+}
+
+// Whose turn it is, your cash, and a dot per opponent. Opens the Players sheet.
+function TurnPill({ game }: { game: GameState }) {
+  const setSheet = useGame((s) => s.setSheet);
+  const viewer = useGame((s) => s.localPlayerId);
+  const turn = game.players[game.current];
+  const me = game.players.find((p) => p.id === viewer);
+  if (!turn) return null;
+  return (
+    <button
+      type="button"
+      className="turn-pill"
+      onClick={() => setSheet("players")}
+      aria-label="Players"
+    >
+      <span
+        className="turn-dot"
+        style={{ background: PLAYER_HEX[turn.color] }}
+      />
+      <b>{turn.id === viewer ? "Your turn" : `${turn.name}’s turn`}</b>
+      {me && !me.out && (
+        <span className="turn-cash">{shortMoney(me.cash)}</span>
+      )}
+      <span className="turn-others">
+        {game.players
+          .filter((p) => p.id !== viewer)
+          .map((p) => (
+            <span
+              key={p.id}
+              className={`turn-other${p.id === turn.id ? " active" : ""}${p.out ? " out" : ""}`}
+              style={{ background: PLAYER_HEX[p.color] }}
+            />
+          ))}
+      </span>
+    </button>
   );
 }
 
@@ -93,10 +136,11 @@ function Sheet({
           <h2>{title}</h2>
           <button
             type="button"
-            className="btn small"
+            className="icon-btn"
             onClick={() => setSheet(null)}
+            aria-label="Close"
           >
-            Close
+            <CloseIcon />
           </button>
         </div>
         <div className="sheet-body">{children}</div>
@@ -130,10 +174,11 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
         </span>
         <button
           type="button"
-          className="btn small ghost"
+          className="icon-btn"
           onClick={() => select(null)}
+          aria-label="Close"
         >
-          ✕
+          <CloseIcon />
         </button>
       </div>
       <dl className="road-card-facts">
@@ -165,6 +210,45 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
       <div className="road-card-cities">
         {r.cities.map((c) => getCity(c).name).join(" · ")}
       </div>
+      <BuyFromCard game={game} id={id} />
+    </div>
+  );
+}
+
+// Lets the shopper buy the railroad they tapped on the board without hunting for it in the list.
+function BuyFromCard({ game, id }: { game: GameState; id: string }) {
+  const localPlayerId = useGame((s) => s.localPlayerId);
+  const dispatch = useGame((s) => s.dispatch);
+  const select = useGame((s) => s.selectRailroad);
+  const pending = useNet((s) => s.pendingActionId !== null);
+  const me = game.players.find((p) => p.id === localPlayerId);
+  if (
+    !me ||
+    game.phase.kind !== "purchase" ||
+    actor(game) !== me.id ||
+    !bankRailroads(game).includes(id)
+  )
+    return null;
+  const price = getRailroad(id).price;
+  const affordable = canBuyRailroad(game, me, id);
+  return (
+    <div className="road-card-buy">
+      <span className="road-card-cash">
+        {affordable
+          ? `Cash after: ${money(me.cash - price)}`
+          : `You need ${money(price - me.cash)} more.`}
+      </span>
+      <button
+        type="button"
+        className="btn primary"
+        disabled={!affordable || pending}
+        onClick={() => {
+          select(null);
+          dispatch({ type: "buyRailroad", player: me.id, railroad: id });
+        }}
+      >
+        Buy for {money(price)}
+      </button>
     </div>
   );
 }
@@ -178,7 +262,7 @@ function RailroadsSheet({ game }: { game: GameState }) {
       <table className="table">
         <thead>
           <tr>
-            <th>Line</th>
+            <th>Code</th>
             <th>Name</th>
             <th>Price</th>
             <th>Owner</th>
@@ -298,6 +382,27 @@ function LogSheet({ game }: { game: GameState }) {
   );
 }
 
+function SheetLinks() {
+  const setSheet = useGame((s) => s.setSheet);
+  return (
+    <div className="sheet-links">
+      <button
+        type="button"
+        className="btn"
+        onClick={() => setSheet("railroads")}
+      >
+        Railroads
+      </button>
+      <button type="button" className="btn" onClick={() => setSheet("players")}>
+        Players
+      </button>
+      <button type="button" className="btn" onClick={() => setSheet("log")}>
+        Game log
+      </button>
+    </div>
+  );
+}
+
 function MenuSheet() {
   const quit = useGame((s) => s.quitToMenu);
   const prefs = useGame((s) => s.prefs);
@@ -309,12 +414,14 @@ function MenuSheet() {
     return (
       <Sheet title="Menu">
         <div className="menu-sheet">
+          <SheetLinks />
           {role === "host" ? (
             room && <RoomMapStyleField value={room.config.mapStyle} />
           ) : (
             <DeviceMapStyleField />
           )}
           <ViewAngleField />
+          <BoardDisplayFields />
           <RoomSheet />
         </div>
       </Sheet>
@@ -322,6 +429,7 @@ function MenuSheet() {
   return (
     <Sheet title="Menu">
       <div className="menu-sheet">
+        <SheetLinks />
         <div className="field">
           <span>Bot speed</span>
           <div className="seg">
@@ -339,6 +447,7 @@ function MenuSheet() {
         </div>
         <MapStyleField />
         <ViewAngleField />
+        <BoardDisplayFields />
         <p className="hint">
           Your game saves automatically. You can continue it from the main menu.
         </p>
@@ -360,40 +469,91 @@ const TOAST_KINDS = new Set([
   "win",
   "out",
 ]);
+// What other players do that matters to you. The log keeps the rest.
+const OTHERS_KINDS = new Set(["buy", "sell", "declare", "rover", "win", "out"]);
+const TOAST_MS = 3500;
+const MAX_TOASTS = 2;
 
-export function Toasts({ game }: { game: GameState }) {
-  const [shown, setShown] = useState<LogEntry[]>([]);
-  const lastSeq = useRef(game.logSeq);
+interface Note {
+  key: number;
+  kind: string;
+  text: string;
+  color: string | null;
+  until: number;
+}
+
+function noteOf(game: GameState, entries: LogEntry[]): Note | null {
+  const first = entries[0];
+  if (!first) return null;
+  const p = game.players.find((x) => x.id === first.player);
+  const alarm = entries.find((e) => e.kind === "rover" || e.kind === "out");
+  return {
+    key: first.seq,
+    kind: (alarm ?? first).kind,
+    text: entries.map((e) => e.text).join(" · "),
+    color: p ? PLAYER_HEX[p.color] : null,
+    until: performance.now() + TOAST_MS,
+  };
+}
+
+// Your own events show at once; each other player's turn is summed up in one note when it ends.
+// `everyone` (the TV) shows every kind for every player.
+export function Toasts({ everyone = false }: { everyone?: boolean }) {
+  const [shown, setShown] = useState<Note[]>([]);
+
+  // Log entries arrive with each new game state from the store.
+  useEffect(() => {
+    let held: LogEntry[] = [];
+    return useGame.subscribe((st, prev) => {
+      const game = st.game;
+      const before = prev.game;
+      if (!game || !before || game === before) return;
+      const fresh = game.log.filter(
+        (e) => e.seq > before.logSeq && TOAST_KINDS.has(e.kind),
+      );
+      const notes: Note[] = [];
+      for (const e of fresh) {
+        const other = e.player !== null && e.player !== st.localPlayerId;
+        if (!other) {
+          const n = noteOf(game, [e]);
+          if (n) notes.push(n);
+        } else if (everyone || OTHERS_KINDS.has(e.kind)) held.push(e);
+      }
+      if (before.current !== game.current || game.phase.kind === "gameOver") {
+        const byPlayer = new Map<string, LogEntry[]>();
+        for (const e of held) {
+          const k = e.player ?? "";
+          byPlayer.set(k, [...(byPlayer.get(k) ?? []), e]);
+        }
+        held = [];
+        for (const entries of byPlayer.values()) {
+          const n = noteOf(game, entries);
+          if (n) notes.push(n);
+        }
+      }
+      if (notes.length > 0)
+        setShown((s) => [...s, ...notes].slice(-MAX_TOASTS));
+    });
+  }, [everyone]);
 
   useEffect(() => {
-    const fresh = game.log.filter(
-      (e) => e.seq > lastSeq.current && TOAST_KINDS.has(e.kind),
+    const next = shown[0];
+    if (!next) return;
+    const t = setTimeout(
+      () => setShown((s) => s.filter((n) => n.until > performance.now())),
+      Math.max(0, next.until - performance.now()),
     );
-    lastSeq.current = game.logSeq;
-    if (fresh.length === 0) return;
-    setShown((s) => [...s, ...fresh].slice(-3));
-    const t = setTimeout(() => {
-      setShown((s) => s.filter((e) => !fresh.includes(e)));
-    }, 3500);
     return () => clearTimeout(t);
-  }, [game.log, game.logSeq]);
+  }, [shown]);
 
   return (
     <div className="toasts" aria-live="polite">
-      {shown.map((e) => {
-        const p = game.players.find((x) => x.id === e.player);
-        return (
-          <div key={e.seq} className={`toast toast-${e.kind}`}>
-            {p && (
-              <span
-                className="dot"
-                style={{ background: PLAYER_HEX[p.color] }}
-              />
-            )}
-            {e.text}
-          </div>
-        );
-      })}
+      {shown.map((n) => (
+        <div key={n.key} className={`toast toast-${n.kind}`}>
+          {n.color && <span className="dot" style={{ background: n.color }} />}
+          {n.text}
+        </div>
+      ))}
     </div>
   );
 }
@@ -434,12 +594,7 @@ export function GameOver({ game }: { game: GameState }) {
                     {p.name}
                   </td>
                   <td>{p.out ? "Out" : money(p.cash)}</td>
-                  <td>
-                    {ownedRailroads(game, p.id).length}{" "}
-                    {ownedRailroads(game, p.id).length === 1
-                      ? "railroad"
-                      : "railroads"}
-                  </td>
+                  <td>{railroadCount(ownedRailroads(game, p.id).length)}</td>
                 </tr>
               ))}
           </tbody>
@@ -474,17 +629,14 @@ export function Hud() {
   const game = useGame((s) => s.game);
   const sheet = useGame((s) => s.sheet);
   const setSheet = useGame((s) => s.setSheet);
-  const showOwnership = useGame((s) => s.showOwnership);
-  const toggleOwnership = useGame((s) => s.toggleOwnership);
-  const showMyNetwork = useGame((s) => s.showMyNetwork);
-  const toggleMyNetwork = useGame((s) => s.toggleMyNetwork);
   const requestFocus = useGame((s) => s.requestFocus);
   const selectedRailroad = useGame((s) => s.selectedRailroad);
   const online = useNet((s) => s.route.kind !== "local");
   if (!game) return null;
   return (
     <div className="hud">
-      <PlayerStrip game={game} />
+      <StepArrows />
+      <TurnPill game={game} />
       <div className="tools">
         <button
           type="button"
@@ -492,45 +644,21 @@ export function Hud() {
           onClick={() => setSheet("menu")}
           aria-label="Menu"
         >
-          ☰
-        </button>
-        <button
-          type="button"
-          className="tool"
-          onClick={() => setSheet("railroads")}
-        >
-          Lines
-        </button>
-        <button
-          type="button"
-          className={`tool ${showOwnership ? "on" : ""}`}
-          onClick={toggleOwnership}
-        >
-          Owners
-        </button>
-        <button
-          type="button"
-          className={`tool ${showMyNetwork ? "on" : ""}`}
-          onClick={toggleMyNetwork}
-        >
-          My lines
-        </button>
-        <button type="button" className="tool" onClick={() => setSheet("log")}>
-          Log
+          <MenuIcon />
         </button>
         <button
           type="button"
           className="tool"
           onClick={requestFocus}
-          aria-label="Find train"
+          aria-label="Back to my train"
         >
-          ◎
+          <TargetIcon />
         </button>
       </div>
       <ActionPanel />
       {online && <StandInBanner />}
       {selectedRailroad && <RailroadCard game={game} id={selectedRailroad} />}
-      <Toasts game={game} />
+      <Toasts />
       <ErrorToast />
       {sheet === "railroads" && <RailroadsSheet game={game} />}
       {sheet === "players" && <PlayersSheet game={game} />}

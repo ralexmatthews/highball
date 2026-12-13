@@ -58,6 +58,10 @@ interface Prefs {
   mapStyle: MapStyle;
   // Degrees the camera leans away from straight down, 0 to MAX_VIEW_ANGLE.
   viewAngle: number;
+  // Draw owned railroads as solid lines in their owner's color.
+  showOwners: boolean;
+  // Glow under every railroad the local player owns.
+  highlightMine: boolean;
 }
 
 export const MAX_VIEW_ANGLE = 45;
@@ -75,15 +79,14 @@ export interface GameStore {
   showRoute: boolean;
   // Auction the human dropped out of; their turns in it pass automatically.
   auctionDropout: string | null;
-  showOwnership: boolean;
-  // Highlight every railroad the human owns.
-  showMyNetwork: boolean;
   selectedRailroad: string | null;
   // Bumped when the camera should frame the selected railroad.
   frameSeq: number;
   sheet: Sheet;
   error: string | null;
   focusSeq: number;
+  // Camera framing the local player's train and destination, with both marked.
+  overview: boolean;
   newGame: (opts: NewGameOptions) => void;
   continueGame: () => void;
   quitToMenu: () => void;
@@ -92,12 +95,11 @@ export interface GameStore {
   setAutoRoute: (on: boolean) => void;
   toggleRoute: () => void;
   dropOutOfAuction: () => void;
-  toggleOwnership: () => void;
-  toggleMyNetwork: () => void;
   selectRailroad: (id: string | null, opts?: { frame?: boolean }) => void;
   setSheet: (sheet: Sheet) => void;
   clearError: () => void;
   requestFocus: () => void;
+  toggleOverview: () => void;
   // Online: the room's game (null in the lobby) and this device's player.
   receiveGame: (game: GameState | null, localPlayerId: PlayerId | null) => void;
   // Online: this seat's server-side prefs.
@@ -114,20 +116,6 @@ function storage(): Storage | null {
   } catch {
     return null;
   }
-}
-
-// Railroads lit up on the board: the selected one plus, when shown, the local player's network.
-export function highlightedRailroads(
-  s: Pick<
-    GameStore,
-    "game" | "selectedRailroad" | "showMyNetwork" | "localPlayerId"
-  >,
-): string[] {
-  const ids = new Set<string>();
-  if (s.showMyNetwork && s.game)
-    for (const id of myRailroads(s.game, s.localPlayerId)) ids.add(id);
-  if (s.selectedRailroad) ids.add(s.selectedRailroad);
-  return [...ids];
 }
 
 export function myRailroads(game: GameState, me: PlayerId | null): string[] {
@@ -174,6 +162,8 @@ const DEFAULT_PREFS: Prefs = {
   speed: "normal",
   mapStyle: "classic",
   viewAngle: 29,
+  showOwners: true,
+  highlightMine: false,
 };
 
 function loadPrefs(): Prefs {
@@ -233,6 +223,11 @@ export const useGame = create<GameStore>((set, get) => {
     const mine = game.players[game.current]?.id === localPlayerId;
     const startedMoving =
       mine && game.phase.kind === "move" && prev?.phase.kind !== "move";
+    // Shown on its own when a trip is ready to roll, and kept until the turn or phase moves on.
+    const phaseChanged = prev?.phase.kind !== game.phase.kind;
+    const overview =
+      startedMoving || (!turnChanged && !phaseChanged && get().overview);
+    const overviewEnded = get().overview && !overview;
     const { autoRoute, auctionDropout } = reconcileSeatPrefs(prev, game, {
       autoRoute: get().autoRoute,
       auctionDropout: get().auctionDropout,
@@ -243,7 +238,10 @@ export const useGame = create<GameStore>((set, get) => {
       autoRoute,
       showRoute: turnChanged ? false : get().showRoute,
       focusSeq:
-        turnChanged || startedMoving ? get().focusSeq + 1 : get().focusSeq,
+        turnChanged || startedMoving || overviewEnded
+          ? get().focusSeq + 1
+          : get().focusSeq,
+      overview,
       auctionDropout,
     });
   }
@@ -258,7 +256,7 @@ export const useGame = create<GameStore>((set, get) => {
     sheet: null,
     error: null,
     selectedRailroad: null,
-    showMyNetwork: false,
+    overview: false,
   } as const;
 
   return {
@@ -270,13 +268,12 @@ export const useGame = create<GameStore>((set, get) => {
     autoRoute: false,
     showRoute: false,
     auctionDropout: null,
-    showOwnership: false,
-    showMyNetwork: false,
     selectedRailroad: null,
     frameSeq: 0,
     sheet: null,
     error: null,
     focusSeq: 0,
+    overview: false,
 
     newGame(opts) {
       const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
@@ -367,27 +364,6 @@ export const useGame = create<GameStore>((set, get) => {
       else schedule();
     },
 
-    toggleOwnership() {
-      set({ showOwnership: !get().showOwnership });
-    },
-
-    toggleMyNetwork() {
-      const { game, showMyNetwork, frameSeq, localPlayerId } = get();
-      if (showMyNetwork) {
-        set({ showMyNetwork: false });
-        return;
-      }
-      if (!game || myRailroads(game, localPlayerId).length === 0) {
-        set({ error: "You don't own any railroads yet." });
-        return;
-      }
-      set({
-        showMyNetwork: true,
-        selectedRailroad: null,
-        frameSeq: frameSeq + 1,
-      });
-    },
-
     selectRailroad(id, opts) {
       set({
         selectedRailroad: id,
@@ -404,7 +380,12 @@ export const useGame = create<GameStore>((set, get) => {
     },
 
     requestFocus() {
-      set({ focusSeq: get().focusSeq + 1 });
+      set({ focusSeq: get().focusSeq + 1, overview: false });
+    },
+
+    toggleOverview() {
+      if (get().overview) get().requestFocus();
+      else set({ overview: true, selectedRailroad: null });
     },
 
     receiveGame(game, localPlayerId) {

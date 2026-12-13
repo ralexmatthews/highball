@@ -554,7 +554,8 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
 
   step(s, p, a) {
     if (s.phase.kind !== "moving") fail("Not moving");
-    if (!legalSteps(s).includes(a.edge)) fail("That track is not available");
+    if (!legalSteps(s).includes(a.edge))
+      fail("That railroad is not available here");
     const edge = getEdge(a.edge);
     const from = p.at;
     if (from === null) fail("Train is not on the board");
@@ -615,7 +616,7 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
       log(
         s,
         "info",
-        "Every railroad has been sold: user fees for other players’ lines are now $10,000",
+        "Every railroad has been sold: user fees for other players’ railroads are now $10,000",
         null,
       );
     }

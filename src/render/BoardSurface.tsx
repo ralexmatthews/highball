@@ -6,7 +6,7 @@ import { BOARD } from "../data/board.ts";
 import { useGame } from "../store/gameStore.ts";
 import { useMapStyle } from "../store/mapStyle.ts";
 import { useNet } from "../store/netStore.ts";
-import { drawBaseMap, type StatesTopology } from "./baseMap.ts";
+import { drawBaseMap, WATER, type StatesTopology } from "./baseMap.ts";
 import {
   BOARD_MAX_X,
   BOARD_MAX_Y,
@@ -92,10 +92,12 @@ export function BoardSurface() {
   return (
     <group>
       {/* Board thickness; top sits just below the printed plane so the two don't z-fight. */}
-      <mesh position={[cx, -0.031, cz]} receiveShadow>
-        <boxGeometry args={[w, 0.058, h]} />
-        <meshStandardMaterial color="#d9cba6" roughness={0.9} />
-      </mesh>
+      {mapStyle === "realistic" && (
+        <mesh position={[cx, -0.031, cz]} receiveShadow>
+          <boxGeometry args={[w, 0.058, h]} />
+          <meshStandardMaterial color="#d9cba6" roughness={0.9} />
+        </mesh>
+      )}
       {/* The printed board is unlit; a shadow-only layer on top catches the pieces' shadows. */}
       <mesh
         position={[cx, 0.0002, cz]}
@@ -118,7 +120,7 @@ export function BoardSurface() {
         {texture ? (
           <meshBasicMaterial key="map" map={texture} />
         ) : (
-          <meshBasicMaterial key="plain" color="#efe6cf" />
+          <meshBasicMaterial key="plain" color={WATER} />
         )}
       </mesh>
       <mesh

@@ -155,13 +155,18 @@ export function spreadLanes(
   return out;
 }
 
-export function buildTrackMarks(board: Board = BOARD): {
+// Pattern marks for every edge, minus the railroads in `skip`.
+export function buildTrackMarks(
+  board: Board = BOARD,
+  skip?: ReadonlySet<string>,
+): {
   circles: CircleMark[];
   rects: RectMark[];
 } {
   const circles: CircleMark[] = [];
   const rects: RectMark[] = [];
   for (const edge of board.edges) {
+    if (skip?.has(edge.railroad)) continue;
     const m = edgeMarks(board, edge);
     circles.push(...m.circles);
     rects.push(...m.rects);

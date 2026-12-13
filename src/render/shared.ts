@@ -15,3 +15,6 @@ export const tokenMotion = new Map<
   PlayerId,
   { x: number; z: number; moving: boolean }
 >();
+
+// The HUD element holding the move arrows; the scene moves it over the train each frame.
+export const stepAnchor: { el: HTMLElement | null } = { el: null };

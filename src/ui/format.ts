@@ -7,3 +7,7 @@ export function shortMoney(n: number): string {
     return `$${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k`;
   return `$${n}`;
 }
+
+export function railroadCount(n: number): string {
+  return `${n} ${n === 1 ? "railroad" : "railroads"}`;
+}
