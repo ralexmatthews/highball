@@ -16,6 +16,8 @@ import { money } from "./format.ts";
 import { GameOver, PlayerStrip, Toasts } from "./Hud.tsx";
 import { roomUrl } from "./nav.ts";
 import { RecoverHost, SeatCodes } from "./RoomSheet.tsx";
+import { RoomMapStyleField } from "./MapStyleField.tsx";
+import { ViewAngleField } from "./ViewAngleField.tsx";
 import { StandInBanner } from "./StandIn.tsx";
 import { actorStatus } from "./status.ts";
 
@@ -95,10 +97,12 @@ function RoomChip() {
                 </div>
               )}
               <SeatCodes />
+              <RoomMapStyleField value={room.config.mapStyle} />
             </>
           ) : (
             <RecoverHost />
           )}
+          <ViewAngleField />
           <button type="button" className="btn small ghost" onClick={leaveRoom}>
             Leave this screen
           </button>

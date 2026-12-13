@@ -1,10 +1,14 @@
 import { MapControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, type ComponentRef } from "react";
-import { PerspectiveCamera, Vector3 } from "three";
+import { PerspectiveCamera, Vector2, Vector3 } from "three";
 import { BOARD } from "../data/board.ts";
 import { currentPlayer } from "../engine/index.ts";
-import { highlightedRailroads, useGame } from "../store/gameStore.ts";
+import {
+  highlightedRailroads,
+  MAX_VIEW_ANGLE,
+  useGame,
+} from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
 import { tokenMotion } from "./shared.ts";
 import {
@@ -18,10 +22,20 @@ import {
 
 const [minX, minZ] = toWorld(BOARD_MIN_X, BOARD_MIN_Y);
 const [maxX, maxZ] = toWorld(BOARD_MAX_X, BOARD_MAX_Y);
-// Camera tilt from straight down.
-const TILT = 0.5;
-const DIR = new Vector3(0, Math.cos(TILT), Math.sin(TILT));
+// Camera tilt from straight down, in radians. Exactly 0 would leave the controls without a
+// heading, so top-down is a hair off vertical.
+function tiltFor(viewAngle: number): number {
+  const deg = Math.min(MAX_VIEW_ANGLE, Math.max(0, viewAngle));
+  return Math.max(0.001, (deg * Math.PI) / 180);
+}
+
+function dirFor(tilt: number): Vector3 {
+  return new Vector3(0, Math.cos(tilt), Math.sin(tilt));
+}
 const PLAY_DISTANCE = 4.2;
+// How far the player must pan, as a fraction of camera distance, before the camera stops
+// following their train. Pinch-zooms drift a little; that shouldn't count.
+const PAN_PAUSE = 0.12;
 // The TV follows the active train a little closer than the full-board view.
 const TV_ZOOM = 0.7;
 // Height of the railroad card plus toolbar, in px.
@@ -42,6 +56,7 @@ function fitRect(
   height: number,
   rect: { x0: number; y0: number; x1: number; y1: number },
   pad: number,
+  tilt: number,
   // Fraction of the screen height kept clear at the bottom (e.g. under the railroad card).
   bottom = 0,
 ) {
@@ -53,19 +68,23 @@ function fitRect(
   const h = (rect.y1 - rect.y0) * S;
   const v = 1 - bottom;
   const d =
-    Math.max(w / (2 * f * tanH), (h * Math.cos(TILT)) / (2 * v * tanV)) * pad;
+    Math.max(w / (2 * f * tanH), (h * Math.cos(tilt)) / (2 * v * tanV)) * pad;
   const [cx, cz] = toWorld((rect.x0 + rect.x1) / 2, (rect.y0 + rect.y1) / 2);
   const shift = (1 - f) * d * tanH;
   const target = new Vector3(
     cx + shift,
     0,
-    cz + (bottom * d * tanV) / Math.cos(TILT),
+    cz + (bottom * d * tanV) / Math.cos(tilt),
   );
   return {
     target,
-    position: target.clone().addScaledVector(DIR, d),
+    position: target.clone().addScaledVector(dirFor(tilt), d),
     distance: d,
   };
+}
+
+function tvDistance(board: number): number | null {
+  return useNet.getState().route.kind === "tv" ? board * TV_ZOOM : null;
 }
 
 // Clamps v so [v - half, v + half] stays inside [lo, hi], or centers it when it can't fit.
@@ -104,34 +123,80 @@ export function CameraRig() {
   const getThree = useThree((s) => s.get);
   const size = useThree((s) => s.size);
   const tv = useNet((s) => s.route.kind === "tv");
+  const tilt = tiltFor(useGame((s) => s.prefs.viewAngle));
+  const appliedTilt = useRef(tilt);
   const goal = useRef<{ target: Vector3; distance: number | null } | null>(
     null,
   );
   const fittedFor = useRef("");
   const maxDistance = useRef(14);
   const boardDistance = useRef(10);
+  // Set when the player pans; stops following their train until the next focus.
+  // Zooming alone keeps following.
+  const followPaused = useRef(false);
+  const panned = useRef(0);
+  const lastTarget = useRef<Vector2 | null>(null);
   // Must be stable: drei reconnects the controls whenever this changes, and doing that
   // mid-gesture drops the pointerup listener and leaves the controls stuck (no zoom).
-  // Set when the player pans or zooms; stops following their train until the next focus.
-  const followPaused = useRef(false);
   const onStart = useCallback(() => {
-    goal.current = null;
-    followPaused.current = true;
+    // Each gesture is judged on its own, so pinch drift doesn't add up.
+    panned.current = 0;
+    // The player's zoom wins over any zoom the camera was easing toward.
+    if (goal.current) goal.current.distance = null;
   }, []);
 
   useFrame(({ camera }, dt) => {
     const c = controls.current;
     if (!c) return;
     const t = c.target;
+    // Between our frames only the controls move the target, so this is the player's pan.
+    const last = lastTarget.current;
+    const moved = last ? Math.hypot(t.x - last.x, t.z - last.y) : 0;
+    if (moved > 0 && !followPaused.current) {
+      panned.current += moved;
+      if (panned.current > PAN_PAUSE * camera.position.distanceTo(t)) {
+        followPaused.current = true;
+        goal.current = null;
+      }
+    }
     const sizeKey = `${size.width}x${size.height}${tv ? "tv" : ""}`;
     if (fittedFor.current !== sizeKey && camera instanceof PerspectiveCamera) {
-      const fit = fitRect(camera, size.width, size.height, BOARD_RECT, 1.12);
+      const fit = fitRect(
+        camera,
+        size.width,
+        size.height,
+        BOARD_RECT,
+        1.12,
+        tilt,
+      );
       t.copy(fit.target);
       camera.position.copy(fit.position);
       boardDistance.current = fit.distance;
       maxDistance.current = fit.distance * 1.15;
       c.maxDistance = maxDistance.current;
       fittedFor.current = sizeKey;
+      appliedTilt.current = tilt;
+    } else if (
+      appliedTilt.current !== tilt &&
+      camera instanceof PerspectiveCamera
+    ) {
+      // Swing the camera around the point it's looking at; a full-board view stays full-board.
+      const fit = fitRect(
+        camera,
+        size.width,
+        size.height,
+        BOARD_RECT,
+        1.12,
+        tilt,
+      );
+      let dist = camera.position.distanceTo(t);
+      if (Math.abs(dist - boardDistance.current) < boardDistance.current * 0.03)
+        dist = fit.distance;
+      boardDistance.current = fit.distance;
+      maxDistance.current = fit.distance * 1.15;
+      c.maxDistance = maxDistance.current;
+      camera.position.copy(t).addScaledVector(dirFor(tilt), dist);
+      appliedTilt.current = tilt;
     }
     follow();
     const g = goal.current;
@@ -158,7 +223,7 @@ export function CameraRig() {
       const d = camera.position.distanceTo(t);
       const tanV = Math.tan((camera.fov * Math.PI) / 360);
       hx = d * tanV * camera.aspect;
-      hz = (d * tanV) / Math.cos(TILT);
+      hz = (d * tanV) / Math.cos(tilt);
     }
     const cx = clampSpan(t.x, minX, maxX, hx);
     const cz = clampSpan(t.z, minZ, maxZ, hz);
@@ -169,13 +234,9 @@ export function CameraRig() {
       t.z = cz;
     }
     c.update();
+    if (lastTarget.current) lastTarget.current.set(t.x, t.z);
+    else lastTarget.current = new Vector2(t.x, t.z);
   });
-
-  function tvDistance(): number | null {
-    return useNet.getState().route.kind === "tv"
-      ? boardDistance.current * TV_ZOOM
-      : null;
-  }
 
   // Keep the current player's train in view while it moves.
   function follow() {
@@ -187,12 +248,13 @@ export function CameraRig() {
     else
       goal.current = {
         target: new Vector3(m.x, 0, m.z),
-        distance: tvDistance(),
+        distance: tvDistance(boardDistance.current),
       };
   }
 
   useEffect(() => {
     followPaused.current = false;
+    panned.current = 0;
     const game = useGame.getState().game;
     if (!game || focusSeq === 0) return;
     const p = currentPlayer(game);
@@ -203,7 +265,7 @@ export function CameraRig() {
     goal.current = {
       target: new Vector3(x, 0, z),
       distance:
-        tvDistance() ??
+        tvDistance(boardDistance.current) ??
         (p.id === useGame.getState().localPlayerId ? PLAY_DISTANCE : null),
     };
   }, [focusSeq]);
@@ -218,7 +280,15 @@ export function CameraRig() {
     const { camera, size: view } = getThree();
     if (!rect || !(camera instanceof PerspectiveCamera)) return;
     const clear = Math.min(0.45, CARD_CLEAR_PX / view.height);
-    const fit = fitRect(camera, view.width, view.height, rect, 1.2, clear);
+    const fit = fitRect(
+      camera,
+      view.width,
+      view.height,
+      rect,
+      1.2,
+      appliedTilt.current,
+      clear,
+    );
     goal.current = {
       target: fit.target,
       distance: Math.min(fit.distance, maxDistance.current),

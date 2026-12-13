@@ -4,6 +4,7 @@ import { CanvasTexture, PerspectiveCamera, SRGBColorSpace } from "three";
 import statesUrl from "us-atlas/states-albers-10m.json?url";
 import { BOARD } from "../data/board.ts";
 import { useGame } from "../store/gameStore.ts";
+import { useMapStyle } from "../store/mapStyle.ts";
 import { useNet } from "../store/netStore.ts";
 import { drawBaseMap, type StatesTopology } from "./baseMap.ts";
 import {
@@ -53,7 +54,7 @@ export function BoardSurface() {
   const gl = useThree((s) => s.gl);
   const viewH = useThree((s) => s.size.height);
   const selectRailroad = useGame((s) => s.selectRailroad);
-  const mapStyle = useGame((s) => s.prefs.mapStyle);
+  const mapStyle = useMapStyle();
   // The TV is look-only: no picking railroads off the board.
   const tv = useNet((s) => s.route.kind === "tv");
   const [texture, setTexture] = useState<CanvasTexture | null>(null);

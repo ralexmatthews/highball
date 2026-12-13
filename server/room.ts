@@ -21,6 +21,7 @@ import {
   type ClientMsg,
   type CreateRoomRequest,
   type ErrorCode,
+  type RoomConfig,
   type SeatPrefs,
 } from "../src/net/protocol.ts";
 import { auctionKey, reconcileSeatPrefs } from "../src/store/automation.ts";
@@ -114,6 +115,7 @@ export function createRoom(
     config: {
       declareAmount: req.declareAmount ?? DEFAULT_DECLARE_AMOUNT,
       speed: req.speed ?? "normal",
+      mapStyle: req.mapStyle ?? "classic",
     },
     seats: [],
     rev: 1,
@@ -124,7 +126,12 @@ export function createRoom(
 }
 
 // A room loaded from the store: games saved by another engine or board can't be resumed.
-export function reviveRoom(room: RoomData): RoomData {
+export function reviveRoom(saved: RoomData): RoomData {
+  // Rooms saved before mapStyle existed.
+  const cfg: Partial<RoomConfig> = saved.config;
+  const room: RoomData = cfg.mapStyle
+    ? saved
+    : { ...saved, config: { ...saved.config, mapStyle: "classic" } };
   if (room.v !== ROOM_DATA_VERSION) return { ...room, status: "incompatible" };
   const g = room.game;
   if (g === null) return room;
@@ -255,6 +262,7 @@ export function reduceRoom(
           config: {
             declareAmount: cmd.declareAmount ?? room.config.declareAmount,
             speed: cmd.speed ?? room.config.speed,
+            mapStyle: cmd.mapStyle ?? room.config.mapStyle,
           },
         },
         ctx,

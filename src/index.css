@@ -1615,3 +1615,20 @@ form.join-code {
     padding: 0.8em 1.2em;
   }
 }
+
+.field.view-angle input[type="range"] {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+  width: min(100%, 240px);
+}
+.view-angle-ends {
+  display: flex;
+  justify-content: space-between;
+  width: min(100%, 240px);
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.7;
+}

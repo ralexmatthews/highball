@@ -32,7 +32,7 @@ function room(rev: number, game: GameState | null = null): RoomView {
     code: "ABCD",
     rev,
     status: game ? "playing" : "lobby",
-    config: { declareAmount: 200_000, speed: "normal" },
+    config: { declareAmount: 200_000, speed: "normal", mapStyle: "classic" },
     seats: [],
     game,
     hostConnected: true,

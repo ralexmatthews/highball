@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { InstancedMesh, Object3D } from "three";
 import { BOARD } from "../data/board.ts";
 import { CITIES } from "../data/cities.ts";
-import { useGame } from "../store/gameStore.ts";
+import { useMapStyle } from "../store/mapStyle.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
 import { circleGeo, CITY_SIZE, rectGeo } from "./shared.ts";
 
@@ -45,7 +45,7 @@ export function Dots() {
       }),
     [],
   );
-  const realistic = useGame((s) => s.prefs.mapStyle === "realistic");
+  const realistic = useMapStyle() === "realistic";
   const dots = useRef<InstancedMesh>(null);
   const squares = useRef<InstancedMesh>(null);
   const dotHalos = useRef<InstancedMesh>(null);

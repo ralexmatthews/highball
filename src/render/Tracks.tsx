@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D } from "three";
 import { BOARD } from "../data/board.ts";
 import { highlightedRailroads, useGame } from "../store/gameStore.ts";
+import { useMapStyle } from "../store/mapStyle.ts";
 import { PLAYER_HEX } from "./colors.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
 import { legendCells } from "./legend.ts";
@@ -55,7 +56,7 @@ function placeMarks(
 
 export function Tracks() {
   const marks = useMemo(() => buildTrackMarks(), []);
-  const realistic = useGame((s) => s.prefs.mapStyle === "realistic");
+  const realistic = useMapStyle() === "realistic";
   const circles = useRef<InstancedMesh>(null);
   const rects = useRef<InstancedMesh>(null);
   const casingCircles = useRef<InstancedMesh>(null);

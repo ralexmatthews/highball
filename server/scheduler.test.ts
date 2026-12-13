@@ -32,7 +32,7 @@ function playingRoom(seats: SeatData[], rev = 3): RoomData {
     updatedAt: 0,
     hostTokenHash: "host",
     hostRejoinCode: "123456",
-    config: { declareAmount: 200_000, speed: "normal" },
+    config: { declareAmount: 200_000, speed: "normal", mapStyle: "classic" },
     seats,
     rev,
     game: createGame({

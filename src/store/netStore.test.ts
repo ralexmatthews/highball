@@ -54,7 +54,7 @@ function room(
     code: "ABCD",
     rev,
     status: game ? "playing" : "lobby",
-    config: { declareAmount: 200_000, speed: "normal" },
+    config: { declareAmount: 200_000, speed: "normal", mapStyle: "classic" },
     seats: [seat(0), seat(1), seat(2, true, "bot")],
     game,
     hostConnected: true,
@@ -303,6 +303,24 @@ describe("netStore connection", () => {
     expect(useNet.getState().route).toEqual({ kind: "local" });
     expect(FakeSocket.instances[0]?.closed).toBe(true);
     stop();
+  });
+});
+
+describe("netStore map style", () => {
+  it("follows the room until this device picks its own, remembered per room", () => {
+    const ws = openSeat("tok");
+    ws.deliver(welcome(room(1, null)));
+    expect(useNet.getState().mapStyleOverride).toBeNull();
+    useNet.getState().setMapStyleOverride("realistic");
+    expect(useNet.getState().mapStyleOverride).toBe("realistic");
+    useNet.getState().leaveRoom();
+    expect(useNet.getState().mapStyleOverride).toBeNull();
+    openSeat("tok");
+    expect(useNet.getState().mapStyleOverride).toBe("realistic");
+    useNet.getState().setMapStyleOverride(null);
+    useNet.getState().leaveRoom();
+    openSeat("tok");
+    expect(useNet.getState().mapStyleOverride).toBeNull();
   });
 });
 

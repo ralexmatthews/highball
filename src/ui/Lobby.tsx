@@ -13,6 +13,7 @@ import { PLAYER_HEX } from "../render/colors.ts";
 import { useNet } from "../store/netStore.ts";
 import { money } from "./format.ts";
 import { ColorPicker } from "./Join.tsx";
+import { RoomMapStyleField } from "./MapStyleField.tsx";
 import { takenColors } from "./seats.ts";
 import { roomUrl } from "./nav.ts";
 import { Qr } from "./Qr.tsx";
@@ -148,6 +149,7 @@ export function Lobby({ room }: { room: RoomView }) {
                 ))}
               </div>
             </div>
+            <RoomMapStyleField value={room.config.mapStyle} />
           </div>
           <div className="lobby-start">
             <button

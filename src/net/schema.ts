@@ -22,6 +22,7 @@ const name = v.pipe(
   v.maxLength(MAX_NAME_LENGTH),
 );
 const speed = v.picklist(["normal", "fast"]);
+const mapStyle = v.picklist(["classic", "realistic"]);
 const declareAmount = v.picklist(DECLARE_OPTIONS);
 
 const bare = <T extends Action["type"]>(type: T) =>
@@ -84,6 +85,7 @@ export const ClientMsgSchema = v.variant("t", [
     t: v.literal("configure"),
     declareAmount: v.optional(declareAmount),
     speed: v.optional(speed),
+    mapStyle: v.optional(mapStyle),
   }),
   v.strictObject({ t: v.literal("addBot") }),
   v.strictObject({ t: v.literal("removeSeat"), seatIndex: nonNegInt }),

@@ -20,6 +20,7 @@ import {
   soloSeat,
   type BotSpeed,
 } from "./automation.ts";
+import type { MapStyle } from "../net/protocol.ts";
 import { useNet } from "./netStore.ts";
 
 const SAVE_KEY = "highball.save.v1";
@@ -36,7 +37,7 @@ const BOT_NAMES = [
   "Vera",
 ];
 
-export type MapStyle = "classic" | "realistic";
+export type { MapStyle } from "../net/protocol.ts";
 
 export type Sheet = null | "railroads" | "log" | "menu" | "players";
 
@@ -55,7 +56,11 @@ interface Prefs {
   declareAmount: number;
   speed: BotSpeed;
   mapStyle: MapStyle;
+  // Degrees the camera leans away from straight down, 0 to MAX_VIEW_ANGLE.
+  viewAngle: number;
 }
+
+export const MAX_VIEW_ANGLE = 45;
 
 export interface GameStore {
   // Online, the server owns the game: actions go over the network and nothing is saved locally.
@@ -168,6 +173,7 @@ const DEFAULT_PREFS: Prefs = {
   declareAmount: 200_000,
   speed: "normal",
   mapStyle: "classic",
+  viewAngle: 29,
 };
 
 function loadPrefs(): Prefs {

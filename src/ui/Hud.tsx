@@ -18,7 +18,12 @@ import { ActionPanel } from "./ActionPanel.tsx";
 import { money, shortMoney } from "./format.ts";
 import { TokenIcon } from "./TokenIcon.tsx";
 import { RoadSwatch } from "./RoadSwatch.tsx";
-import { MapStyleField } from "./MapStyleField.tsx";
+import {
+  DeviceMapStyleField,
+  MapStyleField,
+  RoomMapStyleField,
+} from "./MapStyleField.tsx";
+import { ViewAngleField } from "./ViewAngleField.tsx";
 import { RoomSheet } from "./RoomSheet.tsx";
 import { StandInBanner } from "./StandIn.tsx";
 import { useNet } from "../store/netStore.ts";
@@ -298,11 +303,18 @@ function MenuSheet() {
   const prefs = useGame((s) => s.prefs);
   const setPrefs = useGame((s) => s.setPrefs);
   const online = useNet((s) => s.route.kind !== "local");
+  const role = useNet((s) => s.role);
+  const room = useNet((s) => s.room);
   if (online)
     return (
       <Sheet title="Menu">
         <div className="menu-sheet">
-          <MapStyleField />
+          {role === "host" ? (
+            room && <RoomMapStyleField value={room.config.mapStyle} />
+          ) : (
+            <DeviceMapStyleField />
+          )}
+          <ViewAngleField />
           <RoomSheet />
         </div>
       </Sheet>
@@ -326,6 +338,7 @@ function MenuSheet() {
           </div>
         </div>
         <MapStyleField />
+        <ViewAngleField />
         <p className="hint">
           Your game saves automatically. You can continue it from the main menu.
         </p>

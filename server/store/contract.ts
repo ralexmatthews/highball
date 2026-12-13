@@ -10,7 +10,7 @@ export function sampleRoom(over: Partial<RoomData> = {}): RoomData {
     updatedAt: 1_000,
     hostTokenHash: "h",
     hostRejoinCode: "123456",
-    config: { declareAmount: 200_000, speed: "normal" },
+    config: { declareAmount: 200_000, speed: "normal", mapStyle: "classic" },
     seats: [
       {
         name: "Mom",

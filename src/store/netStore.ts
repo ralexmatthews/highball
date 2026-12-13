@@ -20,6 +20,7 @@ import {
   type CreateRoomResponse,
   type DeclareAmount,
   type ErrorCode,
+  type MapStyle,
   type Role,
   type RoomView,
   type ServerMsg,
@@ -73,6 +74,8 @@ export interface NetStore {
   revealedCodes: { index: number; rejoinCode: string }[] | null;
   // The room this device was last in, so the menu can offer to rejoin it.
   lastRoom: { code: string; kind: "seat" | "tv" } | null;
+  // This device's own map style for the room; null follows the host's.
+  mapStyleOverride: MapStyle | null;
 
   // Navigation and connection.
   hostRoom: (req?: CreateRoomRequest) => Promise<void>;
@@ -96,6 +99,7 @@ export interface NetStore {
   configure: (patch: {
     declareAmount?: DeclareAmount;
     speed?: BotSpeed;
+    mapStyle?: MapStyle;
   }) => void;
   addBot: () => void;
   removeSeat: (seatIndex: number) => void;
@@ -109,6 +113,7 @@ export interface NetStore {
     dropOutOfAuction?: boolean;
   }) => void;
   setStandIn: (seatIndex: number, on: boolean) => void;
+  setMapStyleOverride: (style: MapStyle | null) => void;
   clearError: () => void;
 }
 
@@ -239,6 +244,32 @@ function saveCreds(
     token,
     ...(seatIndex === undefined ? {} : { seatIndex }),
   });
+}
+
+const MAP_STYLE_KEY = "highball.mapStyle.v1";
+
+function loadMapStyleOverride(code: string): MapStyle | null {
+  try {
+    const raw = deps.storage()?.getItem(MAP_STYLE_KEY);
+    const v: unknown = raw ? JSON.parse(raw) : null;
+    if (typeof v !== "object" || v === null) return null;
+    const s = (v as Record<string, unknown>)[code];
+    return s === "classic" || s === "realistic" ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+// Only the current room is kept.
+function saveMapStyleOverride(code: string, style: MapStyle | null) {
+  try {
+    const st = deps.storage();
+    if (!st) return;
+    if (style === null) st.removeItem(MAP_STYLE_KEY);
+    else st.setItem(MAP_STYLE_KEY, JSON.stringify({ [code]: style }));
+  } catch {
+    // Storage blocked or full: it still applies until reload.
+  }
 }
 
 function forgetRoom(code: string) {
@@ -477,6 +508,7 @@ const idle = {
   pendingActionId: null,
   lastError: null,
   revealedCodes: null,
+  mapStyleOverride: null,
 };
 
 export const useNet = create<NetStore>((set, get) => ({
@@ -536,6 +568,7 @@ export const useNet = create<NetStore>((set, get) => ({
         ? { room: cur.room, role: cur.role, awaySince: cur.awaySince }
         : {}),
       lastRoom: { code: route.code, kind: route.kind },
+      mapStyleOverride: loadMapStyleOverride(route.code),
     });
     sessions.setLastRoom(route);
     if (!keep) useGame.getState().receiveGame(null, null);
@@ -626,6 +659,12 @@ export const useNet = create<NetStore>((set, get) => ({
   },
   setStandIn(seatIndex, on) {
     send({ t: "standIn", seatIndex, on });
+  },
+  setMapStyleOverride(style) {
+    const { route } = get();
+    if (route.kind === "local") return;
+    saveMapStyleOverride(route.code, style);
+    set({ mapStyleOverride: style });
   },
   clearError() {
     set({ lastError: null });

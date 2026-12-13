@@ -93,13 +93,21 @@ describe("createRoom", () => {
     expect(room.rev).toBe(1);
     expect(room.hostTokenHash).toBe(`h:${hostToken}`);
     expect(room.hostRejoinCode).toMatch(/^\d{6}$/);
-    expect(room.config).toEqual({ declareAmount: 200_000, speed: "normal" });
+    expect(room.config).toEqual({
+      declareAmount: 200_000,
+      speed: "normal",
+      mapStyle: "classic",
+    });
     const custom = createRoom(
       "ABCD",
-      { declareAmount: 100_000, speed: "fast" },
+      { declareAmount: 100_000, speed: "fast", mapStyle: "realistic" },
       makeCtx(),
     ).room;
-    expect(custom.config).toEqual({ declareAmount: 100_000, speed: "fast" });
+    expect(custom.config).toEqual({
+      declareAmount: 100_000,
+      speed: "fast",
+      mapStyle: "realistic",
+    });
   });
 });
 
@@ -175,7 +183,11 @@ describe("lobby", () => {
       declareAmount: 150_000,
       speed: "fast",
     }).room;
-    expect(conf.config).toEqual({ declareAmount: 150_000, speed: "fast" });
+    expect(conf.config).toEqual({
+      declareAmount: 150_000,
+      speed: "fast",
+      mapStyle: "classic",
+    });
     expect(
       ok(room, HOST, { t: "removeSeat", seatIndex: 0 }).room.seats,
     ).toHaveLength(1);
@@ -229,6 +241,10 @@ describe("start", () => {
     expect(
       ok(room, HOST, { t: "configure", speed: "fast" }).room.config.speed,
     ).toBe("fast");
+    expect(
+      ok(room, HOST, { t: "configure", mapStyle: "realistic" }).room.config
+        .mapStyle,
+    ).toBe("realistic");
   });
 });
 
@@ -417,6 +433,15 @@ describe("revisions", () => {
 });
 
 describe("reviveRoom", () => {
+  it("gives rooms saved before map styles the classic map", () => {
+    const lob = lobby();
+    const old = {
+      ...lob,
+      config: { declareAmount: 200_000, speed: "normal" },
+    } as unknown as typeof lob;
+    expect(reviveRoom(old).config.mapStyle).toBe("classic");
+  });
+
   it("keeps lobbies and current games, and flags stale ones", () => {
     const lob = lobby();
     expect(reviveRoom(lob)).toBe(lob);

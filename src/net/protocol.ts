@@ -30,9 +30,13 @@ export type DeclareAmount = (typeof DECLARE_OPTIONS)[number];
 export type Role = "host" | "seat" | "view";
 export type RoomStatus = "lobby" | "playing" | "over" | "incompatible";
 
+export type MapStyle = "classic" | "realistic";
+
 export interface RoomConfig {
   declareAmount: number;
   speed: BotSpeed;
+  // Shown on every screen in the room.
+  mapStyle: MapStyle;
 }
 
 export interface SeatPrefs {
@@ -81,7 +85,12 @@ export type ClientMsg =
   | { t: "editSeat"; name?: string; color?: PlayerColor }
   | { t: "leaveSeat" }
   // Host lobby controls.
-  | { t: "configure"; declareAmount?: DeclareAmount; speed?: BotSpeed }
+  | {
+      t: "configure";
+      declareAmount?: DeclareAmount;
+      speed?: BotSpeed;
+      mapStyle?: MapStyle;
+    }
   | { t: "addBot" }
   | { t: "removeSeat"; seatIndex: number }
   | { t: "start" }
@@ -134,6 +143,7 @@ export type ServerMsg =
 export interface CreateRoomRequest {
   declareAmount?: DeclareAmount;
   speed?: BotSpeed;
+  mapStyle?: MapStyle;
 }
 export interface CreateRoomResponse {
   code: string;

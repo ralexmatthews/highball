@@ -11,6 +11,7 @@ import { loadSave, useGame } from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
 import { money } from "./format.ts";
 import { MapStyleField } from "./MapStyleField.tsx";
+import { ViewAngleField } from "./ViewAngleField.tsx";
 import { TokenIcon } from "./TokenIcon.tsx";
 
 // The online game this device was last in, so a dropped phone or closed tab is one tap back.
@@ -42,6 +43,7 @@ function Rejoin() {
 
 function OnlineActions({ declareAmount }: { declareAmount: number }) {
   const speed = useGame((s) => s.prefs.speed);
+  const mapStyle = useGame((s) => s.prefs.mapStyle);
   const hostRoom = useNet((s) => s.hostRoom);
   const openRoom = useNet((s) => s.openRoom);
   const [joining, setJoining] = useState(false);
@@ -55,6 +57,7 @@ function OnlineActions({ declareAmount }: { declareAmount: number }) {
     await hostRoom({
       declareAmount: DECLARE_OPTIONS.find((a) => a === declareAmount),
       speed,
+      mapStyle,
     });
     // On success the app has already moved to the lobby.
     const st = useNet.getState();
@@ -213,6 +216,7 @@ export function Menu() {
           </div>
 
           <MapStyleField />
+          <ViewAngleField />
         </div>
 
         <div className="menu-actions">

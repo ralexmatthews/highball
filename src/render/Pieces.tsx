@@ -152,24 +152,24 @@ function Token({
   );
 }
 
+const DEST_HEIGHT = 0.035;
+const ORIGIN_HEIGHT = 0.018;
+
 function Disc({
   city,
   color,
-  offset,
+  base,
   height,
 }: {
   city: string;
   color: string;
-  offset: [number, number];
+  // Height of the discs already stacked under this one.
+  base: number;
   height: number;
 }) {
   const [x, z] = toWorld(...cityPoint(city));
   return (
-    <mesh
-      position={[x + offset[0], height / 2, z + offset[1]]}
-      castShadow
-      receiveShadow
-    >
+    <mesh position={[x, base + height / 2, z]} castShadow receiveShadow>
       <cylinderGeometry args={[0.045, 0.045, height, 28]} />
       <meshStandardMaterial color={color} roughness={0.55} />
     </mesh>
@@ -201,35 +201,54 @@ export function Pieces() {
     if (p.at === null) continue;
     byNode.set(p.at, [...(byNode.get(p.at) ?? []), p.id]);
   }
+  // Trip markers sit centered on their city; several at one city stack like chips.
+  const stackTop = new Map<string, number>();
+  const discs: {
+    key: string;
+    city: string;
+    color: string;
+    base: number;
+    height: number;
+  }[] = [];
+  const addDisc = (
+    key: string,
+    city: string,
+    color: string,
+    height: number,
+  ) => {
+    const base = stackTop.get(city) ?? 0;
+    stackTop.set(city, base + height);
+    discs.push({ key, city, color, base, height });
+  };
+  for (const p of live) {
+    const dest = p.declared ? p.home : p.destination;
+    if (!dest) continue;
+    const hex = PLAYER_HEX[p.color];
+    addDisc(`${p.id}-dest`, dest, hex, DEST_HEIGHT);
+    if (p.origin && p.origin !== dest)
+      addDisc(`${p.id}-origin`, p.origin, hex, ORIGIN_HEIGHT);
+  }
   return (
     <group>
-      {live.map((p, i) => {
+      {live.map((p) => {
         const here = p.at === null ? [] : (byNode.get(p.at) ?? []);
         const offset = slotOffset(here.indexOf(p.id), here.length);
-        const hex = PLAYER_HEX[p.color];
-        const discOff = slotOffset(i, live.length).map((v) => v * 0.9) as [
-          number,
-          number,
-        ];
-        const dest = p.declared ? p.home : p.destination;
         return (
           <group key={p.id}>
             <Token player={p} offset={offset} grain={grain} />
-            {p.home && <HomeRing city={p.home} color={hex} />}
-            {dest && (
-              <Disc city={dest} color={hex} offset={discOff} height={0.035} />
-            )}
-            {dest && p.origin && p.origin !== dest && (
-              <Disc
-                city={p.origin}
-                color={hex}
-                offset={discOff}
-                height={0.018}
-              />
-            )}
+            {p.home && <HomeRing city={p.home} color={PLAYER_HEX[p.color]} />}
           </group>
         );
       })}
+      {discs.map((d) => (
+        <Disc
+          key={d.key}
+          city={d.city}
+          color={d.color}
+          base={d.base}
+          height={d.height}
+        />
+      ))}
     </group>
   );
 }
