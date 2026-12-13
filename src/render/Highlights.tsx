@@ -21,6 +21,7 @@ import {
   type GameState,
 } from "../engine/index.ts";
 import { useGame } from "../store/gameStore.ts";
+import { useNet } from "../store/netStore.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
 import { circleGeo, rectGeo, TAP_SLOP } from "./shared.ts";
 import {
@@ -31,11 +32,14 @@ import {
   type RectMark,
 } from "./trackGeometry.ts";
 
-function humanActor(game: GameState | null): string | null {
+// The acting player when it's this device's turn to choose.
+function localActor(
+  game: GameState | null,
+  localPlayerId: string | null,
+): string | null {
   if (!game) return null;
   const who = actor(game);
-  if (!who) return null;
-  return getPlayer(game, who).isBot ? null : who;
+  return who !== null && who === localPlayerId ? who : null;
 }
 
 function RoutePreview({ game, player }: { game: GameState; player: string }) {
@@ -243,7 +247,8 @@ function StepChoices({ game, player }: { game: GameState; player: string }) {
         if (!b) return null;
         const onClick = (ev: ThreeEvent<MouseEvent>) => {
           ev.stopPropagation();
-          if (ev.delta > TAP_SLOP) return;
+          // Online: wait for the server to take the last step first.
+          if (ev.delta > TAP_SLOP || useNet.getState().pendingActionId) return;
           dispatch({ type: "step", player, edge: eid });
         };
         return (
@@ -267,7 +272,8 @@ export function Highlights() {
   const game = useGame((s) => s.game);
   const autoRoute = useGame((s) => s.autoRoute);
   const showRoute = useGame((s) => s.showRoute);
-  const human = humanActor(game);
+  const localPlayerId = useGame((s) => s.localPlayerId);
+  const human = localActor(game, localPlayerId);
   if (!game || !human) return null;
   const kind = game.phase.kind;
   return (

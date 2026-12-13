@@ -5,6 +5,7 @@ import { PerspectiveCamera, Vector3 } from "three";
 import { BOARD } from "../data/board.ts";
 import { currentPlayer } from "../engine/index.ts";
 import { highlightedRailroads, useGame } from "../store/gameStore.ts";
+import { useNet } from "../store/netStore.ts";
 import { tokenMotion } from "./shared.ts";
 import {
   BOARD_MAX_X,
@@ -21,11 +22,15 @@ const [maxX, maxZ] = toWorld(BOARD_MAX_X, BOARD_MAX_Y);
 const TILT = 0.5;
 const DIR = new Vector3(0, Math.cos(TILT), Math.sin(TILT));
 const PLAY_DISTANCE = 4.2;
+// The TV follows the active train a little closer than the full-board view.
+const TV_ZOOM = 0.7;
 // Height of the railroad card plus toolbar, in px.
 const CARD_CLEAR_PX = 210;
 
 // Fraction of the screen width covered by the action panel (matches --panel-w in CSS).
+// The TV has no panel.
 function panelFraction(width: number): number {
+  if (useNet.getState().route.kind === "tv") return 0;
   const panel = Math.min(300, Math.max(200, width * 0.27)) + 12;
   return Math.min(0.5, panel / width);
 }
@@ -63,6 +68,12 @@ function fitRect(
   };
 }
 
+// Clamps v so [v - half, v + half] stays inside [lo, hi], or centers it when it can't fit.
+function clampSpan(v: number, lo: number, hi: number, half: number): number {
+  if (hi - lo <= 2 * half) return (lo + hi) / 2;
+  return Math.min(hi - half, Math.max(lo + half, v));
+}
+
 const BOARD_RECT = {
   x0: BOARD_MIN_X,
   y0: BOARD_MIN_Y,
@@ -92,11 +103,13 @@ export function CameraRig() {
   const frameSeq = useGame((s) => s.frameSeq);
   const getThree = useThree((s) => s.get);
   const size = useThree((s) => s.size);
+  const tv = useNet((s) => s.route.kind === "tv");
   const goal = useRef<{ target: Vector3; distance: number | null } | null>(
     null,
   );
   const fittedFor = useRef("");
   const maxDistance = useRef(14);
+  const boardDistance = useRef(10);
   // Must be stable: drei reconnects the controls whenever this changes, and doing that
   // mid-gesture drops the pointerup listener and leaves the controls stuck (no zoom).
   // Set when the player pans or zooms; stops following their train until the next focus.
@@ -110,11 +123,12 @@ export function CameraRig() {
     const c = controls.current;
     if (!c) return;
     const t = c.target;
-    const sizeKey = `${size.width}x${size.height}`;
+    const sizeKey = `${size.width}x${size.height}${tv ? "tv" : ""}`;
     if (fittedFor.current !== sizeKey && camera instanceof PerspectiveCamera) {
       const fit = fitRect(camera, size.width, size.height, BOARD_RECT, 1.12);
       t.copy(fit.target);
       camera.position.copy(fit.position);
+      boardDistance.current = fit.distance;
       maxDistance.current = fit.distance * 1.15;
       c.maxDistance = maxDistance.current;
       fittedFor.current = sizeKey;
@@ -137,9 +151,17 @@ export function CameraRig() {
         goal.current = null;
       }
     }
-    // Keep the view over the board.
-    const cx = Math.min(maxX, Math.max(minX, t.x));
-    const cz = Math.min(maxZ, Math.max(minZ, t.z));
+    // Keep the view over the board. The TV keeps the whole screen on the map, not just its center.
+    let hx = 0;
+    let hz = 0;
+    if (tv && camera instanceof PerspectiveCamera) {
+      const d = camera.position.distanceTo(t);
+      const tanV = Math.tan((camera.fov * Math.PI) / 360);
+      hx = d * tanV * camera.aspect;
+      hz = (d * tanV) / Math.cos(TILT);
+    }
+    const cx = clampSpan(t.x, minX, maxX, hx);
+    const cz = clampSpan(t.z, minZ, maxZ, hz);
     if (cx !== t.x || cz !== t.z) {
       camera.position.x += cx - t.x;
       camera.position.z += cz - t.z;
@@ -149,6 +171,12 @@ export function CameraRig() {
     c.update();
   });
 
+  function tvDistance(): number | null {
+    return useNet.getState().route.kind === "tv"
+      ? boardDistance.current * TV_ZOOM
+      : null;
+  }
+
   // Keep the current player's train in view while it moves.
   function follow() {
     if (followPaused.current) return;
@@ -156,7 +184,11 @@ export function CameraRig() {
     const m = game && tokenMotion.get(currentPlayer(game).id);
     if (!m?.moving) return;
     if (goal.current) goal.current.target.set(m.x, 0, m.z);
-    else goal.current = { target: new Vector3(m.x, 0, m.z), distance: null };
+    else
+      goal.current = {
+        target: new Vector3(m.x, 0, m.z),
+        distance: tvDistance(),
+      };
   }
 
   useEffect(() => {
@@ -167,10 +199,12 @@ export function CameraRig() {
     const node = p.at === null ? null : BOARD.nodes[p.at];
     if (!node) return;
     const [x, z] = toWorld(node.x, node.y);
-    // Zoom in for the human's turns so the track is readable on small screens.
+    // Zoom in for this device's own turns so the track is readable on small screens.
     goal.current = {
       target: new Vector3(x, 0, z),
-      distance: p.isBot ? null : PLAY_DISTANCE,
+      distance:
+        tvDistance() ??
+        (p.id === useGame.getState().localPlayerId ? PLAY_DISTANCE : null),
     };
   }, [focusSeq]);
 
@@ -195,6 +229,7 @@ export function CameraRig() {
     <MapControls
       ref={controls}
       makeDefault
+      enabled={!tv}
       enableRotate={false}
       enableDamping
       dampingFactor={0.12}

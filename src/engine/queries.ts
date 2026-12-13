@@ -21,7 +21,7 @@ import {
   SUPERCHIEF_PRICE,
 } from "./constants.ts";
 import type { GameState, Payee, Phase, Player, PlayerId } from "./types.ts";
-import payoffs from "./payoffs.json";
+import payoffs from "./payoffs.json" with { type: "json" };
 
 export function getPlayer(state: GameState, id: PlayerId): Player {
   const p = state.players.find((x) => x.id === id);

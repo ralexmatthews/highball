@@ -40,14 +40,40 @@ function trackEditor(): Plugin {
   };
 }
 
+// Identifies the deployed client so it can tell when the server has been redeployed.
+// Exposed as __BUILD_ID__ and written to dist/build-id.txt for the server.
+function buildId(): Plugin {
+  let id = "dev";
+  return {
+    name: "build-id",
+    config(_, { command }) {
+      const sha = process.env.RAILWAY_GIT_COMMIT_SHA;
+      if (command === "build") id = sha ? sha.slice(0, 7) : `dev-${Date.now()}`;
+      return { define: { __BUILD_ID__: JSON.stringify(id) } };
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "build-id.txt", source: id });
+    },
+  };
+}
+
+const MP_SERVER = `http://127.0.0.1:${process.env.MP_SERVER_PORT ?? 8787}`;
+
 export default defineConfig({
-  plugins: [react(), trackEditor()],
+  plugins: [react(), trackEditor(), buildId()],
+  server: {
+    // The multiplayer server (pnpm dev:server); harmless when it isn't running.
+    proxy: {
+      "/api": { target: MP_SERVER },
+      "/ws": { target: MP_SERVER, ws: true },
+    },
+  },
   build: {
     // three.js alone is ~700 kB; a single-page game doesn't benefit from splitting it.
     chunkSizeWarningLimit: 1500,
   },
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "server/**/*.test.ts"],
     environment: "node",
   },
 });

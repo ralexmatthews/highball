@@ -2,7 +2,7 @@
 // main lines between board cities: ordered city-id waypoint lists where each consecutive pair is a
 // leg that gets mileposts generated in board.ts. Prices are the board game's own railroad prices.
 
-import type { City } from "./cities";
+import type { City } from "./cities.ts";
 
 export interface RailroadDef {
   id: string;

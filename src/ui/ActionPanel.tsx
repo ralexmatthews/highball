@@ -33,6 +33,8 @@ import { useGame } from "../store/gameStore.ts";
 import { Dice } from "./Dice.tsx";
 import { money } from "./format.ts";
 import { RoadSwatch } from "./RoadSwatch.tsx";
+import { actorStatus } from "./status.ts";
+import { useNet } from "../store/netStore.ts";
 
 function cityName(id: City | null): string {
   return id ? getCity(id).name : "—";
@@ -564,36 +566,20 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
   }
 }
 
-function botStatus(game: GameState, who: Player): string {
-  const ph = game.phase;
-  switch (ph.kind) {
-    case "homeRegion":
-    case "homeCity":
-      return `${who.name} is rolling for a home city…`;
-    case "startTrip":
-    case "chooseRegion":
-    case "destCity":
-      return `${who.name} is rolling for a destination…`;
-    case "move":
-    case "moving":
-    case "bonus":
-      return `${who.name} is moving…`;
-    case "purchase":
-      return `${who.name} is shopping…`;
-    case "debt":
-      return `${who.name} is raising cash…`;
-    case "auction":
-      return `${who.name} is bidding…`;
-    case "gameOver":
-      return "";
-  }
-}
-
 export function ActionPanel() {
   const game = useGame((s) => s.game);
+  const localPlayerId = useGame((s) => s.localPlayerId);
+  // Online only: waiting for the server to accept the last action, or a bot is standing in.
+  const busy = useNet(
+    (s) =>
+      s.pendingActionId !== null ||
+      (s.room?.you
+        ? (s.room.seats[s.room.you.seatIndex]?.standIn ?? false)
+        : false),
+  );
   if (!game) return null;
   const who = actor(game);
-  const me = game.players.find((p) => !p.isBot);
+  const me = game.players.find((p) => p.id === localPlayerId);
   const turnPlayer = currentPlayer(game);
   const acting = who ? getPlayer(game, who) : null;
   const owedNow = feesOwed(game).reduce((a, d) => a + d.amount, 0);
@@ -612,7 +598,9 @@ export function ActionPanel() {
           style={{ background: PLAYER_HEX[turnPlayer.color] }}
         />
         <span className="panel-title">
-          {turnPlayer.isBot ? `${turnPlayer.name}'s turn` : "Your turn"}
+          {turnPlayer.id === localPlayerId
+            ? "Your turn"
+            : `${turnPlayer.name}'s turn`}
         </span>
         {owedNow > 0 && (
           <span className="fees-due" title="User fees, paid on arrival">
@@ -627,17 +615,19 @@ export function ActionPanel() {
         </div>
       )}
       <div className="panel-body">
-        {acting && !acting.isBot ? (
-          <HumanControls game={game} p={acting} />
+        {acting && acting.id === localPlayerId ? (
+          <fieldset className="controls" disabled={busy}>
+            <HumanControls game={game} p={acting} />
+          </fieldset>
         ) : acting ? (
           <>
             {acting.id === turnPlayer.id && (
               <TripInfo p={acting} declareAmount={game.options.declareAmount} />
             )}
-            <div className="hint">{botStatus(game, acting)}</div>
+            <div className="hint">{actorStatus(game, acting)}</div>
           </>
         ) : null}
-        {me && acting?.isBot && me.destination && (
+        {me && acting && acting.id !== me.id && me.destination && (
           <div className="mini-trip">
             Your trip: {cityName(me.origin)} → {cityName(targetCity(me))}
           </div>

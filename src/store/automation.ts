@@ -7,6 +7,7 @@ import {
   targetNode,
   type Action,
   type GameState,
+  type PlayerId,
 } from "../engine/index.ts";
 
 export type BotSpeed = "normal" | "fast";
@@ -36,19 +37,62 @@ function delayFor(action: Action, speed: BotSpeed): number {
   return d.think;
 }
 
-// What happens next without human input: a bot's move, or the human's forced/auto-routed step.
+// Per-player automation settings. A stand-in is a bot playing for an absent human.
+export interface SeatAuto {
+  autoRoute: boolean;
+  auctionDropout: string | null;
+  standIn: boolean;
+}
+
+export interface AutoOptions {
+  speed: BotSpeed;
+  seat: (id: PlayerId) => SeatAuto;
+}
+
+// Single-player: the same settings for whichever human is acting.
+export function soloSeat(
+  autoRoute: boolean,
+  auctionDropout: string | null = null,
+): (id: PlayerId) => SeatAuto {
+  return () => ({ autoRoute, auctionDropout, standIn: false });
+}
+
+export interface SeatPrefsLike {
+  autoRoute: boolean;
+  auctionDropout: string | null;
+}
+
+// Clears per-seat settings that only make sense for the move or auction they were set in.
+export function reconcileSeatPrefs<T extends SeatPrefsLike>(
+  prev: GameState | null,
+  next: GameState,
+  prefs: T,
+): T {
+  const turnChanged = !prev || prev.current !== next.current;
+  const autoRoute =
+    next.phase.kind === "moving" && !turnChanged ? prefs.autoRoute : false;
+  const auctionDropout =
+    auctionKey(next) === prefs.auctionDropout ? prefs.auctionDropout : null;
+  return autoRoute === prefs.autoRoute &&
+    auctionDropout === prefs.auctionDropout
+    ? prefs
+    : { ...prefs, autoRoute, auctionDropout };
+}
+
+// What happens next without human input: a bot's move, or a human's forced/auto-routed step.
 export function nextAutoAction(
   state: GameState,
-  opts: { speed: BotSpeed; autoRoute: boolean; auctionDropout?: string | null },
+  opts: AutoOptions,
 ): AutoAction | null {
   const who = actor(state);
   if (who === null) return null;
   const p = getPlayer(state, who);
-  if (p.isBot) {
+  const seat = opts.seat(who);
+  if (p.isBot || seat.standIn) {
     const action = chooseAction(state, who);
     return { action, delay: delayFor(action, opts.speed) };
   }
-  if (opts.auctionDropout && opts.auctionDropout === auctionKey(state)) {
+  if (seat.auctionDropout && seat.auctionDropout === auctionKey(state)) {
     return {
       action: { type: "passBid", player: who },
       delay: DELAYS.fast.think,
@@ -62,7 +106,7 @@ export function nextAutoAction(
       delay: DELAYS.normal.step,
     };
   }
-  if (opts.autoRoute) {
+  if (seat.autoRoute) {
     const target = targetNode(p);
     const first =
       target === null ? undefined : planRoute(state, who, target)[0];

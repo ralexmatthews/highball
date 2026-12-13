@@ -1,0 +1,25 @@
+# Railway service config (see docs/DEPLOY.md). Keys follow https://railway.com/railway.schema.json.
+# Railway marks config-as-code files deprecated; keep these values in step with the service
+# settings in the dashboard, which are the fallback.
+
+[build]
+builder = "RAILPACK"
+# Railpack's install step already includes devDependencies (tsc, vite); NODE_ENV is forced
+# here so a production NODE_ENV can never make the reinstall drop them.
+buildCommand = "NODE_ENV=development pnpm install --frozen-lockfile && pnpm build"
+
+[deploy]
+startCommand = "node server/index.ts"
+healthcheckPath = "/healthz"
+# Seconds; covers the Postgres connect retries at startup.
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+# Rooms live in this process's memory: never run two.
+numReplicas = 1
+# Don't run old and new side by side; old gets SIGTERM once the new one is healthy,
+# then this long to flush rooms and close sockets before SIGKILL.
+overlapSeconds = 0
+drainingSeconds = 20
+# Sleeping would drop every open game.
+sleepApplication = false

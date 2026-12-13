@@ -1,0 +1,21 @@
+# Local Postgres for multiplayer dev and the pg store tests.
+# DATABASE_URL / TEST_DATABASE_URL=postgres://highball:highball@localhost:54329/highball
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: highball
+      POSTGRES_PASSWORD: highball
+      POSTGRES_DB: highball
+    ports:
+      - "54329:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U highball -d highball"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

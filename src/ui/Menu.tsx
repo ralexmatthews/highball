@@ -6,10 +6,114 @@ import {
   type PlayerColor,
 } from "../engine/index.ts";
 import { PLAYER_HEX, PLAYER_LABEL } from "../render/colors.ts";
+import { isRoomCode, normalizeRoomCode } from "../net/codes.ts";
 import { loadSave, useGame } from "../store/gameStore.ts";
+import { useNet } from "../store/netStore.ts";
 import { money } from "./format.ts";
 import { MapStyleField } from "./MapStyleField.tsx";
 import { TokenIcon } from "./TokenIcon.tsx";
+
+// The online game this device was last in, so a dropped phone or closed tab is one tap back.
+function Rejoin() {
+  const openRoom = useNet((s) => s.openRoom);
+  const lastRoom = useNet((s) => s.lastRoom);
+  const forgetLastRoom = useNet((s) => s.forgetLastRoom);
+  if (!lastRoom) return null;
+  return (
+    <div className="rejoin">
+      <button
+        type="button"
+        className="btn gold"
+        onClick={() => openRoom({ kind: lastRoom.kind, code: lastRoom.code })}
+      >
+        Rejoin game <span className="code">{lastRoom.code}</span>
+      </button>
+      <button
+        type="button"
+        className="btn small ghost"
+        aria-label="Forget this game"
+        onClick={forgetLastRoom}
+      >
+        ✕
+      </button>
+    </div>
+  );
+}
+
+function OnlineActions({ declareAmount }: { declareAmount: number }) {
+  const speed = useGame((s) => s.prefs.speed);
+  const hostRoom = useNet((s) => s.hostRoom);
+  const openRoom = useNet((s) => s.openRoom);
+  const [joining, setJoining] = useState(false);
+  const [code, setCode] = useState("");
+  const [hosting, setHosting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const host = async () => {
+    setHosting(true);
+    setError(null);
+    await hostRoom({
+      declareAmount: DECLARE_OPTIONS.find((a) => a === declareAmount),
+      speed,
+    });
+    // On success the app has already moved to the lobby.
+    const st = useNet.getState();
+    if (st.route.kind === "local") {
+      setHosting(false);
+      setError(st.lastError?.message ?? "Couldn't create a game.");
+      st.clearError();
+    }
+  };
+
+  return (
+    <div className="menu-online">
+      <span className="menu-online-label">Play together</span>
+      <button
+        type="button"
+        className="btn"
+        disabled={hosting}
+        onClick={() => void host()}
+      >
+        {hosting ? "Hosting…" : "Host a game"}
+      </button>
+      {joining ? (
+        <form
+          className="menu-join"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (isRoomCode(code)) openRoom({ kind: "seat", code });
+          }}
+        >
+          <input
+            className="code-input"
+            aria-label="Game code"
+            autoFocus
+            autoCapitalize="characters"
+            autoComplete="off"
+            placeholder="CODE"
+            maxLength={4}
+            value={code}
+            onChange={(e) =>
+              setCode(normalizeRoomCode(e.target.value).slice(0, 4))
+            }
+          />
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={!isRoomCode(code)}
+          >
+            Join
+          </button>
+        </form>
+      ) : (
+        <button type="button" className="btn" onClick={() => setJoining(true)}>
+          Join a game
+        </button>
+      )}
+      {error && <span className="menu-online-error">{error}</span>}
+    </div>
+  );
+}
 
 export function Menu() {
   const prefs = useGame((s) => s.prefs);
@@ -27,6 +131,7 @@ export function Menu() {
       <div className="menu-card">
         <h1 className="menu-title">HIGHBALL</h1>
         <p className="menu-sub">Haul freight. Buy railroads. Race home rich.</p>
+        <Rejoin />
 
         <div className="menu-grid">
           <label className="field">
@@ -131,6 +236,8 @@ export function Menu() {
             Start game
           </button>
         </div>
+
+        <OnlineActions declareAmount={declareAmount} />
       </div>
     </div>
   );

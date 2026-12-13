@@ -2,7 +2,7 @@
 
 _(working title)_
 
-A single-player railroad tycoon board game in the browser: you against bots on a 3D tabletop map of the United States. Roll dice to move your train, haul freight between cities for cash, buy railroads so you pay less to travel and your rivals pay you more, then race home once you're rich.
+A railroad tycoon board game in the browser: you against bots on a 3D tabletop map of the United States, or a living-room game where the TV shows the board and everyone plays from their phone. Roll dice to move your train, haul freight between cities for cash, buy railroads so you pay less to travel and your rivals pay you more, then race home once you're rich.
 
 The mechanics are in the tradition of classic dice-driven rail games like Rail Baron and Boxcars. The railroads are real mid-1950s American companies running on their historical main lines; the board, payout and destination tables, art and name are this project's own. See [Originality](#originality).
 
@@ -21,7 +21,9 @@ The mechanics are in the tradition of classic dice-driven rail games like Rail B
 ## Scripts
 
 ```bash
-pnpm dev            # dev server
+pnpm dev            # dev server (single-player)
+pnpm dev:mp         # multiplayer dev: server on :8787 + Vite on :5180 (see docs/DEPLOY.md)
+pnpm start          # production server: serves dist/, /api and /ws
 pnpm build          # typecheck + production build
 pnpm test           # run tests once
 pnpm test:watch     # tests in watch mode
@@ -40,7 +42,9 @@ src/
   bots/     Bot policies: (state, playerId) => Action, built on the engine's legal-move API.
   store/    zustand store: holds GameState, dispatches actions, paces bot turns, persists saves.
   render/   three.js scene (R3F): board, track, cities, trains, camera, picking.
-  ui/       React HTML overlay: player panels, dice, buy dialogs, game log, menus.
+  ui/       React HTML overlay: player panels, dice, buy dialogs, game log, menus, lobby, TV view.
+  net/      Multiplayer wire protocol (shared with the server), validation, socket client, session.
+server/     Node multiplayer server: rooms, bot scheduler, WebSocket, HTTP, Postgres store.
 ```
 
 The core rule is **one-way data flow**:
@@ -52,6 +56,21 @@ human input / bot policy ──► Action ──► engine.apply(state, action) 
 - **The engine is a pure reducer.** `apply(state, action)` returns a new state or a typed error. All randomness comes from a seeded RNG stored in `GameState`, so any game can be replayed from its seed and action log. That makes it testable, savable (one JSON blob in `localStorage`), and debuggable ("replay game 1234 to turn 57").
 - **Humans and bots use the same Action API.** The engine exposes `legalActions(state)` and route helpers, and bots pick from those. Bots never touch state directly, so they can't cheat by accident.
 - **The renderer only reads.** three.js objects come from store state and never hold game truth. Movement animations play a path the engine already resolved.
+
+### Multiplayer
+
+Jackbox-style couch play. The host device (an iPad or laptop, AirPlay-mirrored to the TV if you like) picks **Host a game**, sets up seats and bots, and starts. Phones open the site, enter the 4-letter code (or scan the QR), and each plays one seat with the usual UI. Single-player stays fully local and offline; online play never touches its save.
+
+- **The server is the source of truth.** It holds each room in memory, runs `apply`, the bots and auto-moves (the same `nextAutoAction` single-player uses), and sends each device its own view of the room. Clients never apply actions online, and the RNG is stripped from what they receive so rolls can't be predicted.
+- **Built to survive a bad night:**
+  - **Phone locks or the tab closes:** reopening resumes the same seat from a token in localStorage.
+  - **Phone is gone:** a new device reclaims the seat with its 4-digit seat code. The host can show seat codes on the TV.
+  - **Host device is lost:** any device opens `/tv/CODE` and recovers host controls with the 6-digit host code, which every seated player also sees in their menu.
+  - **A player drops on their turn:** the game waits, and after 5 s anyone can let a bot play for them until they take the seat back.
+  - **Server crash or redeploy:** rooms are written to Postgres after every change, and clients reconnect on their own with backoff (also on network change or when the tab comes back). A tap made while offline is sent again with the same id, so it's never applied twice.
+  - **New build deployed:** clients notice and reload themselves.
+- **Protocol:** `src/net/protocol.ts` is the contract, validated on the server with valibot (`src/net/schema.ts`).
+- **Running it:** setup, Railway deploy and a game-night checklist are in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ### Map model
 
@@ -94,7 +113,8 @@ Milestone checklist with details: [docs/PLAN.md](docs/PLAN.md#milestones-one-or-
 7. **Polish + verification:** every flow verified in the browser at phone (844×390) and desktop sizes. _(done for MVP)_
 8. **Historical network + balance:** 34 historical railroads on their real main lines, junction towns, population-based destination odds, automatic label layout, clickable lines and legend cards, prices and payoffs tuned with the headless sim. _(done)_
 9. **Realistic map:** optional satellite-photo board (NASA Blue Marble) with region tints and readable track. _(done)_
-10. **Later:** terrain relief shading, smarter bots, sound, undo for misclicks, a real-device touch pass.
+10. **Couch multiplayer:** host/TV view and phone seats, Node server with Postgres persistence, reconnect and seat recovery, bot stand-ins, Railway deploy config. _(done; real-phone family test pending)_
+11. **Later:** terrain relief shading, smarter bots, sound, undo for misclicks, a real-device touch pass, LAN-only mode without internet, rematch with the same seats.
 
 ## Originality
 

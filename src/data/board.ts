@@ -9,7 +9,7 @@ import {
 } from "./railroadStyles.ts";
 import { RAILROADS, type RailroadDef } from "./railroads.ts";
 import { parseTrack, type NodeRef, type TrackData } from "./track.ts";
-import trackJson from "./track.json";
+import trackJson from "./track.json" with { type: "json" };
 
 export type NodeId = number;
 export type EdgeId = number;

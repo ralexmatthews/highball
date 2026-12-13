@@ -10,6 +10,7 @@ import {
   type GameState,
   type LogEntry,
   type Player,
+  type PlayerId,
 } from "../engine/index.ts";
 import { PLAYER_HEX } from "../render/colors.ts";
 import { useGame } from "../store/gameStore.ts";
@@ -18,23 +19,33 @@ import { money, shortMoney } from "./format.ts";
 import { TokenIcon } from "./TokenIcon.tsx";
 import { RoadSwatch } from "./RoadSwatch.tsx";
 import { MapStyleField } from "./MapStyleField.tsx";
+import { RoomSheet } from "./RoomSheet.tsx";
+import { StandInBanner } from "./StandIn.tsx";
+import { useNet } from "../store/netStore.ts";
 
 // Other players' cash stays secret until it crosses the announce threshold.
 function cashText(
   game: GameState,
+  viewer: PlayerId | null,
   p: Player,
   fmt: (n: number) => string,
 ): string {
-  const me = game.players.find((q) => !q.isBot);
-  return cashVisible(game, me?.id ?? null, p)
+  return cashVisible(game, viewer, p)
     ? fmt(p.cash)
     : `< ${fmt(cashThreshold(game))}`;
 }
 
-function PlayerStrip({ game }: { game: GameState }) {
+export function PlayerStrip({
+  game,
+  className = "",
+}: {
+  game: GameState;
+  className?: string;
+}) {
   const setSheet = useGame((s) => s.setSheet);
+  const viewer = useGame((s) => s.localPlayerId);
   return (
-    <div className="strip">
+    <div className={`strip ${className}`}>
       {game.players.map((p, i) => (
         <button
           key={p.id}
@@ -52,7 +63,7 @@ function PlayerStrip({ game }: { game: GameState }) {
               {p.declared && <span className="badge tiny">HOME</span>}
             </span>
             <span className="chip-cash">
-              {p.out ? "out" : cashText(game, p, shortMoney)} ·{" "}
+              {p.out ? "out" : cashText(game, viewer, p, shortMoney)} ·{" "}
               {ownedRailroads(game, p.id).length} RR
             </span>
           </span>
@@ -91,6 +102,7 @@ function Sheet({
 
 function RailroadCard({ game, id }: { game: GameState; id: string }) {
   const select = useGame((s) => s.selectRailroad);
+  const localPlayerId = useGame((s) => s.localPlayerId);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && select(null);
     window.addEventListener("keydown", onKey);
@@ -99,8 +111,7 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
   const r = BOARD.railroadById[id];
   if (!r) return null;
   const owner = game.players.find((p) => p.id === game.owners[id]);
-  const me = game.players.find((p) => !p.isBot);
-  const fee = me ? fullRate(game, me.id, id) : null;
+  const fee = localPlayerId ? fullRate(game, localPlayerId, id) : null;
   const payee = fee?.payee
     ? game.players.find((p) => p.id === fee.payee)
     : null;
@@ -125,7 +136,7 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
         <dd>
           {owner ? (
             <span style={{ color: PLAYER_HEX[owner.color], fontWeight: 700 }}>
-              {owner.isBot ? owner.name : "You"}
+              {owner.id === localPlayerId ? "You" : owner.name}
             </span>
           ) : (
             "Bank (for sale)"
@@ -209,6 +220,7 @@ function RailroadsSheet({ game }: { game: GameState }) {
 }
 
 function PlayersSheet({ game }: { game: GameState }) {
+  const viewer = useGame((s) => s.localPlayerId);
   return (
     <Sheet title="Players">
       <div className="players">
@@ -223,7 +235,7 @@ function PlayersSheet({ game }: { game: GameState }) {
               <div className="pc-head">
                 <TokenIcon color={PLAYER_HEX[p.color]} train={p.train} />
                 <b>{p.name}</b>
-                <span>{p.out ? "Out" : cashText(game, p, money)}</span>
+                <span>{p.out ? "Out" : cashText(game, viewer, p, money)}</span>
               </div>
               <div className="pc-line">
                 Home: {p.home ? getCity(p.home).name : "—"} · Train:{" "}
@@ -285,6 +297,16 @@ function MenuSheet() {
   const quit = useGame((s) => s.quitToMenu);
   const prefs = useGame((s) => s.prefs);
   const setPrefs = useGame((s) => s.setPrefs);
+  const online = useNet((s) => s.route.kind !== "local");
+  if (online)
+    return (
+      <Sheet title="Menu">
+        <div className="menu-sheet">
+          <MapStyleField />
+          <RoomSheet />
+        </div>
+      </Sheet>
+    );
   return (
     <Sheet title="Menu">
       <div className="menu-sheet">
@@ -326,7 +348,7 @@ const TOAST_KINDS = new Set([
   "out",
 ]);
 
-function Toasts({ game }: { game: GameState }) {
+export function Toasts({ game }: { game: GameState }) {
   const [shown, setShown] = useState<LogEntry[]>([]);
   const lastSeq = useRef(game.logSeq);
 
@@ -363,8 +385,11 @@ function Toasts({ game }: { game: GameState }) {
   );
 }
 
-function GameOver({ game }: { game: GameState }) {
+export function GameOver({ game }: { game: GameState }) {
   const quit = useGame((s) => s.quitToMenu);
+  const online = useNet((s) => s.route.kind !== "local");
+  const leaveRoom = useNet((s) => s.leaveRoom);
+  const localPlayerId = useGame((s) => s.localPlayerId);
   const winner = game.players.find((p) => p.id === game.winner);
   const last = [...game.log].reverse().find((e) => e.kind === "win");
   return (
@@ -372,12 +397,12 @@ function GameOver({ game }: { game: GameState }) {
       <div className="sheet gameover">
         <h2>
           {winner
-            ? winner.isBot
-              ? `${winner.name} wins`
-              : "You win!"
+            ? winner.id === localPlayerId
+              ? "You win!"
+              : `${winner.name} wins`
             : "Game over"}
         </h2>
-        {winner && !winner.isBot ? (
+        {winner && winner.id === localPlayerId ? (
           <p>You made it home with {money(winner.cash)}. Highball!</p>
         ) : (
           last && <p>{last.text}</p>
@@ -406,9 +431,15 @@ function GameOver({ game }: { game: GameState }) {
               ))}
           </tbody>
         </table>
-        <button type="button" className="btn primary" onClick={quit}>
-          New game
-        </button>
+        {online ? (
+          <button type="button" className="btn primary" onClick={leaveRoom}>
+            Back to menu
+          </button>
+        ) : (
+          <button type="button" className="btn primary" onClick={quit}>
+            New game
+          </button>
+        )}
       </div>
     </div>
   );
@@ -436,6 +467,7 @@ export function Hud() {
   const toggleMyNetwork = useGame((s) => s.toggleMyNetwork);
   const requestFocus = useGame((s) => s.requestFocus);
   const selectedRailroad = useGame((s) => s.selectedRailroad);
+  const online = useNet((s) => s.route.kind !== "local");
   if (!game) return null;
   return (
     <div className="hud">
@@ -483,6 +515,7 @@ export function Hud() {
         </button>
       </div>
       <ActionPanel />
+      {online && <StandInBanner />}
       {selectedRailroad && <RailroadCard game={game} id={selectedRailroad} />}
       <Toasts game={game} />
       <ErrorToast />

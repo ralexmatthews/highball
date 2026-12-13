@@ -187,8 +187,14 @@ function Selection() {
   const selected = useGame((s) => s.selectedRailroad);
   const showMyNetwork = useGame((s) => s.showMyNetwork);
   const game = useGame((s) => s.game);
+  const localPlayerId = useGame((s) => s.localPlayerId);
   const key = game
-    ? highlightedRailroads({ game, selectedRailroad: selected, showMyNetwork })
+    ? highlightedRailroads({
+        game,
+        selectedRailroad: selected,
+        showMyNetwork,
+        localPlayerId,
+      })
         .sort()
         .join(",")
     : "";

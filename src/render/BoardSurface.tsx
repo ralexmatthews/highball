@@ -4,6 +4,7 @@ import { CanvasTexture, PerspectiveCamera, SRGBColorSpace } from "three";
 import statesUrl from "us-atlas/states-albers-10m.json?url";
 import { BOARD } from "../data/board.ts";
 import { useGame } from "../store/gameStore.ts";
+import { useNet } from "../store/netStore.ts";
 import { drawBaseMap, type StatesTopology } from "./baseMap.ts";
 import {
   BOARD_MAX_X,
@@ -53,6 +54,8 @@ export function BoardSurface() {
   const viewH = useThree((s) => s.size.height);
   const selectRailroad = useGame((s) => s.selectRailroad);
   const mapStyle = useGame((s) => s.prefs.mapStyle);
+  // The TV is look-only: no picking railroads off the board.
+  const tv = useNet((s) => s.route.kind === "tv");
   const [texture, setTexture] = useState<CanvasTexture | null>(null);
 
   useEffect(() => {
@@ -97,7 +100,7 @@ export function BoardSurface() {
         position={[cx, 0.0002, cz]}
         rotation-x={-Math.PI / 2}
         onClick={(ev) => {
-          if (ev.delta > TAP_SLOP) return;
+          if (tv || ev.delta > TAP_SLOP) return;
           const [x, y] = toMap(ev.point.x, ev.point.z);
           const card = legendAt(x, y);
           // Cards sit at the board's edge, so frame their line; track clicks are already in view.
@@ -105,7 +108,7 @@ export function BoardSurface() {
           else selectRailroad(pickRailroad(ev, viewH));
         }}
         onPointerMove={(ev) => {
-          if (ev.buttons !== 0) return;
+          if (tv || ev.buttons !== 0) return;
           document.body.style.cursor = pickRailroad(ev, viewH) ? "pointer" : "";
         }}
         onPointerOut={() => (document.body.style.cursor = "")}
