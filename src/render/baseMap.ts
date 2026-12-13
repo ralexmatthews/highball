@@ -28,8 +28,11 @@ export type StatesTopology = Topology & {
   };
 };
 
-// Classic has no board edge: the water runs on past the map as the scene background.
+// Neither style has a board edge: the map runs on into the scene background. Classic's is its
+// water; realistic's is the muted photo's average edge color, with the photo faded into it.
 export const WATER = "#b8cdd3";
+export const DEEP = "#121619";
+const EDGE_FADE = 40;
 const PAPER = "#efe6cf";
 const INK = "#3b2a1a";
 
@@ -117,6 +120,36 @@ function clipTo(ctx: CanvasRenderingContext2D, piece: Piece) {
   }
 }
 
+// Blends the photo into DEEP along all four edges of the board.
+function fadeEdges(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const x0 = BOARD_MIN_X;
+  const y0 = BOARD_MIN_Y;
+  const sides: [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ][] = [
+    [x0, y0, x0 + EDGE_FADE, y0, x0, y0, EDGE_FADE, h],
+    [x0 + w, y0, x0 + w - EDGE_FADE, y0, x0 + w - EDGE_FADE, y0, EDGE_FADE, h],
+    [x0, y0, x0, y0 + EDGE_FADE, x0, y0, w, EDGE_FADE],
+    [x0, y0 + h, x0, y0 + h - EDGE_FADE, x0, y0 + h - EDGE_FADE, w, EDGE_FADE],
+  ];
+  ctx.save();
+  for (const [ax, ay, bx, by, rx, ry, rw, rh] of sides) {
+    const g = ctx.createLinearGradient(ax, ay, bx, by);
+    g.addColorStop(0, DEEP);
+    g.addColorStop(1, "rgba(18,22,25,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(rx, ry, rw, rh);
+  }
+  ctx.restore();
+}
+
 // Draws the printed board. With `imagery` (the baked Blue Marble), it's the realistic style.
 export function drawBaseMap(
   topo: StatesTopology,
@@ -160,6 +193,7 @@ export function drawBaseMap(
     ctx.filter = "saturate(0.35) brightness(0.6)";
     ctx.drawImage(imagery, BOARD_MIN_X, BOARD_MIN_Y, boardW, boardH);
     ctx.restore();
+    fadeEdges(ctx, boardW, boardH);
   }
 
   // Land base, then region tint per state piece.
@@ -241,12 +275,6 @@ export function drawBaseMap(
 
   drawTitle(ctx);
   drawLegend(ctx);
-  if (imagery) {
-    // Border frame.
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(BOARD_MIN_X + 4, BOARD_MIN_Y + 4, boardW - 8, boardH - 8);
-  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   return canvas;
 }

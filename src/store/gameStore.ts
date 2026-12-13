@@ -87,6 +87,8 @@ export interface GameStore {
   focusSeq: number;
   // Camera framing the local player's train and destination, with both marked.
   overview: boolean;
+  // The player has panned or zoomed since the camera last centered on their train.
+  cameraFree: boolean;
   newGame: (opts: NewGameOptions) => void;
   continueGame: () => void;
   quitToMenu: () => void;
@@ -221,13 +223,16 @@ export const useGame = create<GameStore>((set, get) => {
     const prev = get().game;
     const turnChanged = !prev || prev.current !== game.current;
     const mine = game.players[game.current]?.id === localPlayerId;
-    const startedMoving =
-      mine && game.phase.kind === "move" && prev?.phase.kind !== "move";
-    // Shown on its own when a trip is ready to roll, and kept until the turn or phase moves on.
     const phaseChanged = prev?.phase.kind !== game.phase.kind;
-    const overview =
-      startedMoving || (!turnChanged && !phaseChanged && get().overview);
+    // Back to the train when a trip is ready to roll and again once the roll is in.
+    const refocus =
+      mine &&
+      phaseChanged &&
+      (game.phase.kind === "move" || game.phase.kind === "moving");
+    // Only ever turned on from the trip card; kept until the turn or phase moves on.
+    const overview = !turnChanged && !phaseChanged && get().overview;
     const overviewEnded = get().overview && !overview;
+    const focus = turnChanged || refocus || overviewEnded;
     const { autoRoute, auctionDropout } = reconcileSeatPrefs(prev, game, {
       autoRoute: get().autoRoute,
       auctionDropout: get().auctionDropout,
@@ -237,10 +242,8 @@ export const useGame = create<GameStore>((set, get) => {
       localPlayerId,
       autoRoute,
       showRoute: turnChanged ? false : get().showRoute,
-      focusSeq:
-        turnChanged || startedMoving || overviewEnded
-          ? get().focusSeq + 1
-          : get().focusSeq,
+      focusSeq: focus ? get().focusSeq + 1 : get().focusSeq,
+      cameraFree: focus ? false : get().cameraFree,
       overview,
       auctionDropout,
     });
@@ -274,6 +277,7 @@ export const useGame = create<GameStore>((set, get) => {
     error: null,
     focusSeq: 0,
     overview: false,
+    cameraFree: false,
 
     newGame(opts) {
       const seed = opts.seed ?? Math.floor(Math.random() * 2 ** 31);
@@ -380,7 +384,7 @@ export const useGame = create<GameStore>((set, get) => {
     },
 
     requestFocus() {
-      set({ focusSeq: get().focusSeq + 1, overview: false });
+      set({ focusSeq: get().focusSeq + 1, overview: false, cameraFree: false });
     },
 
     toggleOverview() {

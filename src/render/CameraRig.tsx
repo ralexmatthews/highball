@@ -28,7 +28,12 @@ function tiltFor(viewAngle: number): number {
 function dirFor(tilt: number): Vector3 {
   return new Vector3(0, Math.cos(tilt), Math.sin(tilt));
 }
+// Starting zoom for your own turns, until you pick one yourself.
 const PLAY_DISTANCE = 4.2;
+// A gesture this big (fraction of camera distance, panned or zoomed) frees the camera from the
+// train, which hides the move arrows.
+const FREE_PAN = 0.04;
+const FREE_ZOOM = 0.04;
 // How far the player must pan, as a fraction of camera distance, before the camera stops
 // following their train. Pinch-zooms drift a little; that shouldn't count.
 const PAN_PAUSE = 0.12;
@@ -152,6 +157,14 @@ export function CameraRig() {
   const followPaused = useRef(false);
   const panned = useRef(0);
   const lastTarget = useRef<Vector2 | null>(null);
+  // Camera distance when the current gesture began; null between gestures.
+  const gestureDist = useRef<number | null>(null);
+  // Zoom (as |log ratio|) added up over gestures since the camera last centered on the train.
+  // A wheel tick is a whole gesture on its own, so it has to add up across them.
+  const zoomDrift = useRef(0);
+  const driftSeq = useRef(-1);
+  // The zoom the player last settled on, reused when their turn comes back around.
+  const userDistance = useRef<number | null>(null);
   // Must be stable: drei reconnects the controls whenever this changes, and doing that
   // mid-gesture drops the pointerup listener and leaves the controls stuck (no zoom).
   const onStart = useCallback(() => {
@@ -159,6 +172,24 @@ export function CameraRig() {
     panned.current = 0;
     // The player's zoom wins over any zoom the camera was easing toward.
     if (goal.current) goal.current.distance = null;
+    const c = controls.current;
+    gestureDist.current = c ? c.object.position.distanceTo(c.target) : null;
+    const seq = useGame.getState().focusSeq;
+    if (driftSeq.current !== seq) {
+      driftSeq.current = seq;
+      zoomDrift.current = 0;
+    }
+  }, []);
+  const onEnd = useCallback(() => {
+    const c = controls.current;
+    const start = gestureDist.current;
+    gestureDist.current = null;
+    if (!c || start === null) return;
+    const dist = c.object.position.distanceTo(c.target);
+    const zoomed = Math.abs(Math.log(dist / start));
+    zoomDrift.current += zoomed;
+    if (zoomed > 0.005) userDistance.current = dist;
+    if (zoomDrift.current > FREE_ZOOM) useGame.setState({ cameraFree: true });
   }, []);
 
   useFrame(({ camera }, dt) => {
@@ -168,6 +199,15 @@ export function CameraRig() {
     // Between our frames only the controls move the target, so this is the player's pan.
     const last = lastTarget.current;
     const moved = last ? Math.hypot(t.x - last.x, t.z - last.y) : 0;
+    const start = gestureDist.current;
+    if (start !== null && !useGame.getState().cameraFree) {
+      const dist = camera.position.distanceTo(t);
+      if (
+        panned.current + moved > FREE_PAN * dist ||
+        zoomDrift.current + Math.abs(Math.log(dist / start)) > FREE_ZOOM
+      )
+        useGame.setState({ cameraFree: true });
+    }
     if (moved > 0 && !followPaused.current) {
       panned.current += moved;
       if (panned.current > PAN_PAUSE * camera.position.distanceTo(t)) {
@@ -282,7 +322,9 @@ export function CameraRig() {
       target: new Vector3(x, 0, z),
       distance:
         tvDistance(boardDistance.current) ??
-        (p.id === useGame.getState().localPlayerId ? PLAY_DISTANCE : null),
+        (p.id === useGame.getState().localPlayerId
+          ? (userDistance.current ?? PLAY_DISTANCE)
+          : null),
     };
   }, [focusSeq]);
 
@@ -341,6 +383,7 @@ export function CameraRig() {
       maxDistance={14}
       zoomSpeed={1.2}
       onStart={onStart}
+      onEnd={onEnd}
     />
   );
 }

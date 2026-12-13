@@ -106,6 +106,7 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
   const dispatch = useGame((s) => s.dispatch);
   const autoRoute = useGame((s) => s.autoRoute);
   const setAutoRoute = useGame((s) => s.setAutoRoute);
+  const arrowsHidden = useGame((s) => s.cameraFree || s.overview);
   const steps = legalSteps(game);
   const forced = forcedStep(game);
   return (
@@ -122,7 +123,9 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
       {forced === null && !autoRoute ? (
         <>
           <div className="hint">
-            Pick a railroad here or tap an arrow on the map.
+            {arrowsHidden
+              ? "Pick a railroad here, or tap the target button to bring the arrows back."
+              : "Pick a railroad here or tap an arrow on the map."}
           </div>
           <div className="options">
             {steps.map((eid) => {
@@ -201,13 +204,16 @@ const TRAIN_INFO: Record<
   },
 };
 
+// Scrolls a just-opened detail into view, e.g. after picking its railroad on the map.
+const reveal = (el: HTMLElement | null) =>
+  el?.scrollIntoView({ block: "nearest" });
+
 function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
   const dispatch = useGame((s) => s.dispatch);
   const select = useGame((s) => s.selectRailroad);
   // The railroad pick is the board selection, so tapping track picks it here too.
   const selected = useGame((s) => s.selectedRailroad);
   const [trainPick, setTrainPick] = useState<TrainKind | null>(null);
-  const [listOpen, setListOpen] = useState(false);
   const roads = bankRailroads(game)
     .map(getRailroad)
     .sort((a, b) => a.price - b.price);
@@ -231,7 +237,7 @@ function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
     body: React.ReactNode,
     action: Action,
   ) => (
-    <div className="buy-detail">
+    <div className="buy-detail" ref={reveal}>
       {body}
       <div className="buy-cash">
         {affordable
@@ -256,8 +262,15 @@ function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
   return (
     <>
       <div className="prompt">Buy one railroad or train, or skip.</div>
+      <button
+        type="button"
+        className="btn"
+        onClick={() => buy({ type: "skipPurchase", player: p.id })}
+      >
+        Skip
+      </button>
       {roads.length > 0 && (
-        <div className="hint">Tap a railroad on the map to see it.</div>
+        <div className="hint">Or tap a railroad on the map to see it.</div>
       )}
       <div className="options">
         {trains.map((t) => {
@@ -287,27 +300,8 @@ function PurchaseOptions({ game, p }: { game: GameState; p: Player }) {
           );
         })}
       </div>
-      <div className="row">
-        {roads.length > 0 && (
-          <button
-            type="button"
-            className="btn"
-            aria-expanded={listOpen}
-            onClick={() => setListOpen(!listOpen)}
-          >
-            {listOpen ? "Hide list" : "Browse list"}
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn"
-          onClick={() => buy({ type: "skipPurchase", player: p.id })}
-        >
-          Skip
-        </button>
-      </div>
       <div className="options">
-        {(listOpen ? roads : []).map((r) => {
+        {roads.map((r) => {
           const on = selected === r.id;
           return (
             <Fragment key={r.id}>

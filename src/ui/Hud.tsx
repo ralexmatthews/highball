@@ -344,7 +344,7 @@ function PlayersSheet({ game }: { game: GameState }) {
                   const r = getRailroad(rid);
                   return (
                     <span key={rid} className="pill" title={r.name}>
-                      <RoadSwatch road={r} />
+                      <RoadSwatch road={r} native />
                       {r.code}
                     </span>
                   );
