@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { CanvasTexture, PerspectiveCamera, SRGBColorSpace } from "three";
 import statesUrl from "us-atlas/states-albers-10m.json?url";
 import { BOARD } from "../data/board.ts";
-import { useGame } from "../store/gameStore.ts";
+import { isShopping, useGame } from "../store/gameStore.ts";
 import { useMapStyle } from "../store/mapStyle.ts";
 import { useNet } from "../store/netStore.ts";
 import { DEEP, drawBaseMap, WATER, type StatesTopology } from "./baseMap.ts";
@@ -100,7 +100,9 @@ export function BoardSurface() {
           const [x, y] = toMap(ev.point.x, ev.point.z);
           const card = legendAt(x, y);
           // Cards sit at the board's edge, so frame their line; track clicks are already in view.
-          if (card) selectRailroad(card, { frame: true });
+          // While shopping the whole board is already up.
+          if (card)
+            selectRailroad(card, { frame: !isShopping(useGame.getState()) });
           else selectRailroad(pickRailroad(ev, viewH));
         }}
         onPointerMove={(ev) => {

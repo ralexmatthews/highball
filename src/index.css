@@ -202,10 +202,127 @@ button {
   font-style: italic;
   font-family: Georgia, serif;
 }
-.menu-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 18px;
+.menu-card.launch {
+  width: min(900px, 100%);
+  padding: 18px 22px;
+}
+.launch-head {
+  margin-bottom: 14px;
+}
+.launch-head .menu-sub {
+  margin: 2px 0 0;
+  opacity: 0.8;
+}
+.home-tabs {
+  display: flex;
+  margin-bottom: 14px;
+  border: 1.5px solid var(--ink);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.home-tabs button {
+  flex: 1;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-right: 1px solid rgba(0, 0, 0, 0.25);
+  background: var(--paper-2);
+  font-weight: 700;
+  font-size: 15px;
+}
+.home-tabs button:last-child {
+  border-right: 0;
+}
+.home-tabs button.on {
+  background: var(--accent);
+  color: #fff;
+}
+.home-panel {
+  max-width: 520px;
+  margin: 0 auto;
+}
+.home-panel > .hint {
+  margin: 10px 0 0;
+}
+.home-join {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+.home-join .field {
+  align-items: center;
+}
+.code-input.big {
+  width: 6.2em;
+  min-height: 56px;
+  font-size: 28px;
+  text-align: center;
+}
+.home-join .hint {
+  margin: 0;
+}
+.home-join .btn.primary {
+  min-width: 150px;
+  font-size: 16px;
+}
+.launch-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* One column on narrow screens, ordered player, game, start, display. */
+.launch-col {
+  display: contents;
+}
+.launch-player {
+  order: 1;
+}
+.launch-game {
+  order: 2;
+}
+.launch-groups .menu-actions {
+  order: 3;
+  margin-top: 0;
+}
+.launch-display {
+  order: 4;
+}
+@media (min-width: 760px) {
+  .launch-groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 18px;
+  }
+  .launch-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .launch-groups .menu-actions {
+    margin-top: auto;
+  }
+}
+.name-row .set-text {
+  flex: none;
+}
+.name-row .set-control {
+  flex: 1 1 160px;
+}
+.name-row .text-input {
+  width: 100%;
+}
+.text-input {
+  width: min(100%, 220px);
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-weight: 600;
+  user-select: text;
 }
 .field {
   display: flex;
@@ -271,7 +388,11 @@ button {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 16px;
+}
+.menu-actions .btn.primary {
+  min-width: 150px;
+  font-size: 16px;
 }
 
 /* ---------- hud ---------- */
@@ -282,50 +403,6 @@ button {
 }
 .hud > * {
   pointer-events: auto;
-}
-
-.strip {
-  position: absolute;
-  top: max(6px, var(--safe-t));
-  left: max(6px, var(--safe-l));
-  right: calc(var(--panel-w) + 12px + var(--safe-r));
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  pointer-events: auto;
-}
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 8px 3px 5px;
-  border: 2px solid rgba(0, 0, 0, 0.25);
-  border-radius: 10px;
-  background: rgba(243, 234, 211, 0.92);
-  flex: none;
-  text-align: left;
-}
-.chip.active {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
-}
-.chip.out {
-  opacity: 0.45;
-}
-.chip-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.1;
-}
-.chip-name {
-  font-weight: 800;
-  font-size: 12px;
-  white-space: nowrap;
-}
-.chip-cash {
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .tools {
@@ -462,13 +539,30 @@ tr.clickable:hover {
   background: rgba(0, 0, 0, 0.05);
 }
 
-/* The action card: only as tall as the decision it holds. */
-.panel {
+/* Top-right column: your trip, then the action card when there's a decision to make. */
+.corner {
   position: absolute;
   top: max(var(--hud-gap), var(--safe-t));
   right: max(var(--hud-gap), var(--safe-r));
+  bottom: calc(max(var(--hud-gap), var(--safe-b)) + 66px);
   width: var(--panel-w);
-  max-height: calc(100% - 2 * max(var(--hud-gap), var(--safe-b)));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.hud > .corner {
+  pointer-events: none;
+}
+.corner > * {
+  pointer-events: auto;
+}
+
+/* The action card: only as tall as the decision it holds. */
+.panel {
+  width: var(--panel-w);
+  min-height: 0;
+  flex-shrink: 1;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -516,12 +610,6 @@ tr.clickable:hover {
   font-weight: 700;
   color: #8a1c14;
 }
-.roll-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .panel .btn {
   font-size: 15px;
 }
@@ -547,22 +635,6 @@ tr.clickable:hover {
 }
 .trip-route {
   font-size: 16px;
-}
-.trip-btn {
-  display: block;
-  width: 100%;
-  text-align: left;
-}
-.trip-btn.on {
-  border: 2px solid var(--accent);
-  opacity: 1;
-}
-.trip-map {
-  display: block;
-  margin-top: 3px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent);
 }
 .trip-sub {
   font-size: 13px;
@@ -650,6 +722,387 @@ tr.clickable:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.trip-chip {
+  max-width: 100%;
+  border: 1.5px solid var(--ink);
+  border-radius: 22px;
+  background: var(--card-bg);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  flex: none;
+}
+.trip-chip.open {
+  width: 100%;
+  border-radius: 18px;
+}
+.trip-chip-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 41px;
+  padding: 0 12px 0 16px;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.trip-chip-line > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trip-chip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+.trip-chip-body .btn.on {
+  border-color: var(--accent);
+  background: #fff0c8;
+}
+
+/* Bottom-right: the roll button, then the moves left with the route tools above it. */
+.nav {
+  position: absolute;
+  right: max(var(--hud-gap), var(--safe-r));
+  bottom: max(var(--hud-gap), var(--safe-b));
+  max-height: calc(
+    100% - max(var(--hud-gap), var(--safe-t)) -
+      max(var(--hud-gap), var(--safe-b)) - 52px
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.hud > .nav {
+  pointer-events: none;
+}
+.nav > * {
+  pointer-events: auto;
+}
+.nav-roll {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 22px 0 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 28px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.nav-roll.red {
+  background: #b3261e;
+}
+.nav-roll:disabled {
+  opacity: 0.6;
+}
+.nav-roll:not(:disabled):active {
+  transform: translateY(1px);
+}
+.nav-moves {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--card-bg);
+  line-height: 1;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+.nav-moves.on {
+  border-color: var(--accent);
+  background: #fff0c8;
+}
+.nav-count {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.nav-unit {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.nav-bonus {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 15px;
+  height: 15px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #c0261c;
+}
+.nav-pop {
+  width: var(--panel-w);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 18px;
+  background: var(--card-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Purchase mode: railroads and trains for sale in a bar across the bottom. The card in the
+   middle of the scroller is the pick. Its height is SHOP_BAR_PX in CameraRig.tsx. */
+.shop-bar {
+  position: absolute;
+  left: max(var(--hud-gap), var(--safe-l));
+  right: max(var(--hud-gap), var(--safe-r));
+  bottom: max(var(--hud-gap), var(--safe-b));
+  height: 116px;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 18px;
+  background: var(--card-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+.hud.shopping .tools {
+  bottom: calc(max(var(--hud-gap), var(--safe-b)) + 126px);
+}
+.shop-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: calc(50% - 70px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent
+  );
+}
+.shop-scroll::-webkit-scrollbar {
+  display: none;
+}
+.shop-card {
+  position: relative;
+  flex: none;
+  width: 140px;
+  height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border: 1.5px solid rgba(0, 0, 0, 0.3);
+  border-radius: 12px;
+  background: #fffaf0;
+  text-align: left;
+  scroll-snap-align: center;
+  transition:
+    transform 0.15s ease-out,
+    box-shadow 0.15s ease-out;
+}
+.shop-card.on {
+  border: 2.5px solid var(--accent);
+  background: #fff0c8;
+  box-shadow: 0 0 0 3px rgba(31, 78, 121, 0.25);
+  transform: scale(1.04);
+}
+.shop-card.poor {
+  background: #ece6d6;
+  color: rgba(43, 29, 16, 0.55);
+}
+.shop-card.poor .road-swatch {
+  opacity: 0.45;
+}
+.shop-code {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.shop-name {
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.2;
+  opacity: 0.75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shop-price {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.shop-card.poor .shop-price {
+  color: #a3352a;
+  font-size: 13px;
+}
+.shop-link {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #2e7d32;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.shop-card.poor .shop-link {
+  opacity: 0.6;
+}
+.shop-actions {
+  flex: none;
+  width: 148px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+}
+.shop-actions .btn {
+  min-height: 40px;
+  font-size: 15px;
+}
+.shop-actions .btn.primary {
+  font-weight: 800;
+}
+.shop-cash {
+  font-size: 12px;
+  text-align: center;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dice and the destination reveal, over the middle of the board. */
+.hud > .roll-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+  animation: stage-in 0.18s ease-out;
+  --die: 72px;
+}
+/* Plain dice sit above the train so they don't cover its move arrows. */
+.hud > .roll-stage:not(.has-reveal) {
+  justify-content: flex-start;
+  padding-top: calc(max(var(--hud-gap), var(--safe-t)) + 52px);
+}
+.roll-stage:not(.has-reveal) {
+  --die: 56px;
+}
+.roll-stage.has-reveal {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(20, 12, 4, 0.6),
+    transparent 62%
+  );
+}
+/* Where the 3D dice come to rest; the dice layer measures it. */
+.dice-slot {
+  flex: none;
+  height: var(--die);
+}
+.hud > .dice-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.reveal {
+  text-align: center;
+  color: #fdf3dc;
+  font-family: Georgia, "Times New Roman", serif;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+  animation: reveal-in 0.35s ease-out 1s both;
+}
+.reveal.follows {
+  animation: none;
+}
+.reveal.follows .reveal-title,
+.reveal.follows .reveal-sub {
+  animation: reveal-in 0.35s ease-out 1s both;
+}
+.reveal-lead {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.reveal-title {
+  font-size: clamp(36px, 7.5vw, 76px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.reveal-sub {
+  font-size: 16px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+.tv-hud .roll-stage {
+  --die: 5em;
+}
+.tv-hud .reveal-lead {
+  font-size: 1.5em;
+}
+.tv-hud .reveal-title {
+  font-size: 5em;
+}
+.tv-hud .reveal-sub {
+  font-size: 1.3em;
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ---------- dice ---------- */
 .dice {
   display: flex;
@@ -687,6 +1140,48 @@ tr.clickable:hover {
   100% {
     transform: rotate(-12deg);
   }
+}
+
+/* ---------- destination pointer ---------- */
+/* Invisible boxes the scene reads each frame: the pill travels the edge of .dest-area, and a
+   destination inside .dest-view counts as on screen. */
+.hud .dest-view,
+.hud .dest-area {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* HUD cards marked data-pointer-avoid also count as covering the map. */
+.hud .dest-view {
+  inset: 0;
+}
+.hud .dest-area {
+  top: calc(max(var(--hud-gap), var(--safe-t)) + 56px);
+  right: max(var(--hud-gap), var(--safe-r));
+  bottom: calc(max(var(--hud-gap), var(--safe-b)) + 58px);
+  left: max(var(--hud-gap), var(--safe-l));
+}
+.hud .dest-pointer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.3em 0.8em 0.3em 0.55em;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  font:
+    700 14px Georgia,
+    serif;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  will-change: transform;
+}
+.dest-pointer-arrow {
+  display: inline-block;
+  transform: rotate(var(--angle, 0rad));
 }
 
 /* ---------- toasts ---------- */
@@ -854,12 +1349,6 @@ tr.clickable:hover {
 .log-win {
   font-weight: 800;
 }
-.menu-sheet {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: flex-start;
-}
 .gameover {
   padding: 14px 16px;
   gap: 10px;
@@ -908,8 +1397,15 @@ tr.clickable:hover {
   .menu-card {
     padding: 10px 14px;
   }
-  .menu-grid {
-    gap: 6px 14px;
+  .launch-head {
+    margin-bottom: 8px;
+  }
+  .launch-groups {
+    gap: 10px 14px;
+  }
+  .swatch .token-icon {
+    width: 32px;
+    height: 24px;
   }
 }
 
@@ -1129,23 +1625,6 @@ fieldset.controls:disabled {
   margin: 0;
   font-size: 18px;
 }
-.seat-codes {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.seat-codes li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.seat-codes-name {
-  flex: 1;
-  font-weight: 700;
-}
 .recover-host.open {
   display: flex;
   align-items: flex-end;
@@ -1157,23 +1636,6 @@ fieldset.controls:disabled {
   letter-spacing: 0.15em;
 }
 
-/* menu: online */
-.menu-online {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px dashed rgba(0, 0, 0, 0.3);
-}
-.menu-online-label {
-  margin-right: auto;
-  font-family: Georgia, serif;
-  font-style: italic;
-  font-weight: 700;
-}
 .rejoin {
   display: flex;
   gap: 6px;
@@ -1182,10 +1644,6 @@ fieldset.controls:disabled {
 .rejoin .btn.gold {
   flex: 1;
   font-size: 16px;
-}
-.menu-join {
-  display: flex;
-  gap: 6px;
 }
 .code-input {
   width: 5.2em;
@@ -1201,8 +1659,8 @@ fieldset.controls:disabled {
   text-transform: uppercase;
   user-select: text;
 }
-.menu-online-error {
-  flex-basis: 100%;
+.home-error {
+  margin: 8px 0 0;
   text-align: right;
   color: #8a1c14;
   font-size: 13px;
@@ -1247,6 +1705,29 @@ form.join-code {
   background: #fbe3df;
   color: #8a1c14;
   font-weight: 600;
+}
+.screen-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 6px 6px 6px 12px;
+  border-radius: 10px;
+  background: #fffaf0;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  font-size: 14px;
+}
+.screen-tip p {
+  flex: 1;
+  margin: 0;
+  line-height: 1.4;
+}
+.screen-tip .btn {
+  flex: none;
+}
+.share-icon {
+  vertical-align: -3px;
+  color: var(--accent);
 }
 .join-form {
   display: flex;
@@ -1541,27 +2022,22 @@ form.join-code {
 .tv-hud {
   font-size: clamp(14px, 1.3vw, 28px);
 }
-.strip.tv {
-  right: 12em;
+.tv-top {
+  position: absolute;
+  top: max(10px, var(--safe-t));
+  left: max(10px, var(--safe-l));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 0.5em;
+  max-width: 45vw;
+  pointer-events: none;
 }
-.strip.tv .chip {
-  padding: 0.25em 0.7em 0.25em 0.4em;
-  gap: 0.5em;
-  border-radius: 0.7em;
-}
-.strip.tv .chip-name {
-  font-size: 0.95em;
-}
-.strip.tv .chip-cash {
-  font-size: 0.85em;
-}
-.strip.tv .token-icon {
-  width: 2.3em;
-  height: 1.7em;
+.tv-top > * {
+  pointer-events: auto;
 }
 .tv-hud .toasts {
-  top: calc(max(6px, var(--safe-t)) + 3.6em);
+  position: static;
 }
 .tv-hud .toast {
   font-size: 0.95em;
@@ -1575,6 +2051,20 @@ form.join-code {
   flex-direction: column;
   align-items: flex-end;
   gap: 0.4em;
+}
+.tv-recenter {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.4em 0.9em;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: rgba(243, 234, 211, 0.96);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
 }
 .tv-room-chip {
   display: flex;
@@ -1619,7 +2109,7 @@ form.join-code {
 .tv-bottom {
   position: absolute;
   left: 50%;
-  bottom: max(10px, var(--safe-b));
+  bottom: calc(26vh + 1.6em);
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 24px);
@@ -1676,9 +2166,194 @@ form.join-code {
   height: 0.6em;
   margin-right: 0.4em;
 }
-.tv-status-sub {
+.tv-hud .dest-pointer {
   font-size: 1em;
-  opacity: 0.8;
+}
+.tv-hud .dest-view {
+  inset: 0 0 26vh 0;
+}
+.tv-hud .dest-area {
+  inset: 18vh 16px calc(26vh + 16px) 16px;
+}
+/* Height pairs with TV_BAR_FRACTION in render/tvView.ts. */
+.tv-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26vh;
+  display: grid;
+  gap: 0.6em;
+  padding: 0.6em 0.7em max(0.6em, var(--safe-b));
+  background: var(--wood);
+  border-top: 2px solid #000;
+}
+.tv-ticket-cell {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.tv-ticket-cell > .tv-ticket {
+  flex: 1;
+}
+.tv-ticket.tappable {
+  cursor: pointer;
+}
+.tv-ticket-pop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1.9em);
+  transform: translateX(-50%);
+  z-index: 2;
+}
+.seat-code-pop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35em;
+  width: max-content;
+  max-width: 16em;
+  padding: 0.7em 0.9em;
+  border: 2px solid var(--ink);
+  border-radius: 0.7em;
+  background: rgba(243, 234, 211, 0.97);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  color: var(--ink);
+  text-align: center;
+}
+.seat-code-pop .code {
+  font-size: 2em;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+.seat-code-pop .hint {
+  font-size: 0.8em;
+}
+.tv-ticket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  min-width: 0;
+  padding: 0.45em 0.6em 0.45em 1.05em;
+  overflow: hidden;
+  border-radius: 0.5em;
+  background: var(--paper);
+  color: var(--ink);
+}
+.tv-ticket::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0.45em;
+  background: var(--player);
+  border-right: 1px solid rgba(0, 0, 0, 0.25);
+}
+.tv-ticket.active {
+  transform: translateY(-1.3em);
+  box-shadow:
+    0 0 0 0.22em var(--player),
+    0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.tv-ticket.out {
+  opacity: 0.5;
+}
+.tv-ticket-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  font:
+    700 0.95em Georgia,
+    serif;
+  white-space: nowrap;
+}
+.tv-ticket-bot {
+  font:
+    500 0.6em system-ui,
+    sans-serif;
+  color: #7a6a55;
+}
+.tv-ticket-train {
+  margin-left: auto;
+  font:
+    600 0.5em system-ui,
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7a6a55;
+}
+.tv-ticket-trip {
+  font:
+    700 1.3em Georgia,
+    serif;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-ticket-line {
+  font-size: 0.72em;
+}
+.tv-ticket-pays {
+  color: #2f6b2f;
+}
+.tv-ticket-badge {
+  padding: 0.05em 0.4em;
+  border-radius: 0.3em;
+  background: var(--gold);
+  color: #1b1205;
+  font-size: 0.8em;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.tv-ticket-home {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5em;
+  font-size: 0.62em;
+  color: #7a6a55;
+}
+.tv-ticket-home b {
+  font-size: 1.2em;
+  color: var(--ink);
+}
+.tv-ticket-owes {
+  font-size: 0.62em;
+  color: #8a2d1f;
+}
+.tv-ticket-dot {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.25em;
+  border-radius: 50%;
+  vertical-align: -0.05em;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+.tv-ticket-roads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em;
+  margin-top: 0.2em;
+}
+.tv-ticket-road {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.12em 0.35em;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  border-radius: 0.25em;
+  font:
+    700 0.62em Georgia,
+    serif;
+  line-height: 1.1;
+}
+.tv-ticket-road small {
+  font:
+    500 0.75em system-ui,
+    sans-serif;
+  opacity: 0.85;
 }
 .tv-hud .gameover {
   font-size: 1.1em;
@@ -1691,10 +2366,6 @@ form.join-code {
 }
 
 @media (max-height: 430px) {
-  .menu-online {
-    margin-top: 8px;
-    padding-top: 6px;
-  }
   .join-card,
   .seat-lobby {
     gap: 6px 18px;
@@ -1708,18 +2379,24 @@ form.join-code {
   }
 }
 
-.field.view-angle input[type="range"] {
+.view-angle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(100%, 240px);
+}
+.view-angle input[type="range"] {
+  width: 100%;
   min-height: 28px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
   accent-color: var(--accent);
-  width: min(100%, 240px);
 }
 .view-angle-ends {
   display: flex;
   justify-content: space-between;
-  width: min(100%, 240px);
   font-size: 11px;
   font-weight: 600;
   opacity: 0.7;
@@ -1743,13 +2420,6 @@ form.join-code {
   white-space: nowrap;
 }
 
-.sheet-links {
-  align-self: stretch;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-
 /* Move choices drawn around the train on the map. */
 .step-arrows {
   position: absolute;
@@ -1760,6 +2430,10 @@ form.join-code {
   pointer-events: none;
 }
 .hud > .step-arrows {
+  pointer-events: none;
+}
+.step-arrows-hull {
+  position: absolute;
   pointer-events: none;
 }
 .step-arrow {
@@ -1783,7 +2457,192 @@ form.join-code {
   width: 34px;
   height: 34px;
 }
-.menu-sheet .seg button {
+/* ---------- in-game menu ---------- */
+.menu-sheet {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 6px 2px 4px;
+}
+.sheet-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sheet-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 58px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  background: #fffaf0;
+  text-align: left;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.sheet-link:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.sheet-link-title {
+  font-family: Georgia, serif;
+  font-size: 16px;
+  font-weight: 700;
+}
+.sheet-link-desc {
+  font-size: 12px;
+  line-height: 1.25;
+  opacity: 0.7;
+}
+.set-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 2px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(43, 29, 16, 0.6);
+}
+.set-group h3::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(43, 29, 16, 0.18);
+}
+.set-card {
+  border: 1px solid rgba(43, 29, 16, 0.22);
+  border-radius: 14px;
+  background: #fffaf0;
+  overflow: hidden;
+}
+.set-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 14px;
+}
+.set-row + .set-row {
+  border-top: 1px solid rgba(43, 29, 16, 0.12);
+}
+.set-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.set-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+.set-desc {
+  font-size: 12.5px;
+  line-height: 1.35;
+  opacity: 0.7;
+}
+.set-control {
+  flex: none;
+  max-width: 100%;
+}
+.set-row .seg button {
   min-width: 56px;
-  min-height: 44px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.switch-row {
+  flex-wrap: nowrap;
+  cursor: pointer;
+}
+.switch-row:active {
+  background: rgba(43, 29, 16, 0.04);
+}
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper-2);
+  transition: background 0.18s;
+}
+.switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 23px;
+  height: 23px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: #fffaf0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.18s;
+}
+.switch[aria-checked="true"] {
+  background: var(--accent);
+}
+.switch[aria-checked="true"] .switch-knob {
+  transform: translateX(22px);
+}
+.set-card .room-sheet {
+  max-width: none;
+  padding: 12px 14px;
+}
+.menu-sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+.menu-sheet-foot .hint {
+  margin: 0;
+}
+.menu-sheet-foot .btn {
+  flex: none;
+}
+@media (max-height: 480px) {
+  .menu-sheet {
+    gap: 12px;
+  }
+  .sheet-link {
+    min-height: 48px;
+    padding: 7px 12px;
+  }
+  .set-row {
+    padding: 8px 14px;
+  }
+}
+@container (max-width: 480px) {
+  .set-row:not(.switch-row) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .set-row:not(.switch-row) .set-text {
+    flex: none;
+  }
+  .set-row .view-angle {
+    width: 100%;
+  }
+}
+@container (max-width: 420px) {
+  .sheet-link {
+    align-items: center;
+    min-height: 44px;
+  }
+  .sheet-link-title {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .sheet-link-desc {
+    display: none;
+  }
 }

@@ -17,16 +17,14 @@ const ARROW_PX = 48;
 const ARROW_GAP = 0.95;
 
 // Thumb-sized arrows around the train, one per move choice, fanned out so none overlap.
-// They step aside once the player pans or zooms, until the camera is back on the train.
+// They track the train on screen through pans, zooms and the trip overview.
 export function StepArrows() {
-  const hidden = useGame((s) => s.cameraFree || s.overview);
   const game = useGame((s) => s.game);
   const me = useGame((s) => s.localPlayerId);
   const autoRoute = useGame((s) => s.autoRoute);
   const dispatch = useGame((s) => s.dispatch);
   const tilt = (useGame((s) => s.prefs.viewAngle) * Math.PI) / 180;
   if (
-    hidden ||
     !game ||
     !me ||
     autoRoute ||
@@ -54,6 +52,17 @@ export function StepArrows() {
         stepAnchor.el = el;
       }}
     >
+      {/* The whole fan, for the destination pointer to keep clear of. */}
+      <div
+        className="step-arrows-hull"
+        data-pointer-avoid
+        style={{
+          left: -radius - ARROW_PX / 2,
+          top: -radius - ARROW_PX / 2,
+          width: 2 * radius + ARROW_PX,
+          height: 2 * radius + ARROW_PX,
+        }}
+      />
       {edges.map((eid, i) => {
         const road = getRailroad(getEdge(eid).railroad);
         const a = spots[i] ?? 0;

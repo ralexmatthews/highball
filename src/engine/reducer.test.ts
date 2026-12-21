@@ -188,6 +188,29 @@ describe("destinations", () => {
     s = must(s, { type: "rollCity", player: P0 });
     expect(s.players[0]!.destination).toBeNull();
     expect(s.current).toBe(1);
+    expect(s.lastRoll).toMatchObject({
+      kind: "city",
+      city: "Chicago",
+      void: true,
+    });
+  });
+
+  it("records where region and city rolls landed", () => {
+    let s = midGame(["Chicago", "Boston"]);
+    s = withDice(s, [
+      ...regionDice("North West"),
+      ...cityDice("North West", "Seattle"),
+    ]);
+    s = must(s, { type: "rollRegion", player: P0 });
+    expect(s.lastRoll).toMatchObject({ kind: "region", region: "North West" });
+    expect(s.lastRoll?.city).toBeUndefined();
+    s = must(s, { type: "rollCity", player: P0 });
+    expect(s.lastRoll).toMatchObject({
+      kind: "city",
+      region: "North West",
+      city: "Seattle",
+      void: false,
+    });
   });
 });
 

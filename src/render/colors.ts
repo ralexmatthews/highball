@@ -10,6 +10,16 @@ export const PLAYER_HEX: Record<PlayerColor, string> = {
   white: "#ece6d6",
 };
 
+// Text color that reads on each player color.
+export const PLAYER_INK: Record<PlayerColor, string> = {
+  red: "#fff",
+  blue: "#fff",
+  green: "#fff",
+  yellow: "#2b1d10",
+  black: "#fff",
+  white: "#2b1d10",
+};
+
 export const PLAYER_LABEL: Record<PlayerColor, string> = {
   red: "Red",
   blue: "Blue",

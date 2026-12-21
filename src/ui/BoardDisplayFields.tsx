@@ -1,36 +1,5 @@
 import { useGame } from "../store/gameStore.ts";
-
-function Toggle({
-  label,
-  on,
-  set,
-}: {
-  label: string;
-  on: boolean;
-  set: (on: boolean) => void;
-}) {
-  return (
-    <div className="field">
-      <span>{label}</span>
-      <div className="seg">
-        <button
-          type="button"
-          className={on ? "on" : ""}
-          onClick={() => set(true)}
-        >
-          On
-        </button>
-        <button
-          type="button"
-          className={on ? "" : "on"}
-          onClick={() => set(false)}
-        >
-          Off
-        </button>
-      </div>
-    </div>
-  );
-}
+import { SwitchRow } from "./Settings.tsx";
 
 // Per-device board overlays.
 export function BoardDisplayFields() {
@@ -39,13 +8,15 @@ export function BoardDisplayFields() {
   const setPrefs = useGame((s) => s.setPrefs);
   return (
     <>
-      <Toggle
-        label="Color railroads by owner"
+      <SwitchRow
+        title="Color railroads by owner"
+        desc="Draw each owned railroad as a solid line in its owner's color."
         on={showOwners}
         set={(v) => setPrefs({ showOwners: v })}
       />
-      <Toggle
-        label="Highlight my railroads"
+      <SwitchRow
+        title="Highlight my railroads"
+        desc="Put a glow under every railroad you own so your network stands out."
         on={highlightMine}
         set={(v) => setPrefs({ highlightMine: v })}
       />

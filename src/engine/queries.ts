@@ -108,8 +108,11 @@ export function stepRate(
 
 // Fees run up so far this trip, per payee, less what's been paid. Players who went out are owed
 // nothing.
-export function feesOwed(state: GameState): { to: Payee; amount: number }[] {
-  const p = currentPlayer(state);
+export function feesOwed(
+  state: GameState,
+  playerId: PlayerId = currentPlayer(state).id,
+): { to: Payee; amount: number }[] {
+  const p = getPlayer(state, playerId);
   const out: { to: Payee; amount: number }[] = [];
   for (const [to, amount] of Object.entries(p.tripOwed)) {
     if (to !== "bank" && state.players.find((q) => q.id === to)?.out) continue;
@@ -141,6 +144,33 @@ export function legalSteps(state: GameState): EdgeId[] {
 
 export function ownedRailroads(state: GameState, playerId: PlayerId): string[] {
   return Object.keys(state.owners).filter((r) => state.owners[r] === playerId);
+}
+
+// Every node each railroad touches, built once.
+let railroadNodes: Map<string, Set<NodeId>> | null = null;
+function nodesOf(railroad: string): Set<NodeId> {
+  if (!railroadNodes) {
+    railroadNodes = new Map();
+    for (const e of BOARD.edges) {
+      const set = railroadNodes.get(e.railroad) ?? new Set<NodeId>();
+      set.add(e.a);
+      set.add(e.b);
+      railroadNodes.set(e.railroad, set);
+    }
+  }
+  return railroadNodes.get(railroad) ?? new Set();
+}
+
+// Whether a railroad meets one the player already owns at any city or junction.
+export function connectsToOwned(
+  state: GameState,
+  playerId: PlayerId,
+  railroad: string,
+): boolean {
+  const mine = ownedRailroads(state, playerId).filter((r) => r !== railroad);
+  if (mine.length === 0) return false;
+  const nodes = nodesOf(railroad);
+  return mine.some((r) => [...nodesOf(r)].some((n) => nodes.has(n)));
 }
 
 export function bankRailroads(state: GameState): string[] {

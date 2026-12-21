@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNet } from "../store/netStore.ts";
 
 // Current time, re-rendering every `ms` while `active`.
 export function useNow(active: boolean, ms = 1000): number {
@@ -36,4 +37,15 @@ export function useWakeLock(active: boolean): void {
       void lock?.release().catch(() => {});
     };
   }, [active]);
+}
+
+// Online only: waiting for the server to accept the last action, or a bot is standing in.
+export function useBusy(): boolean {
+  return useNet(
+    (s) =>
+      s.pendingActionId !== null ||
+      (s.room?.you
+        ? (s.room.seats[s.room.you.seatIndex]?.standIn ?? false)
+        : false),
+  );
 }

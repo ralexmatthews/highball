@@ -2,9 +2,6 @@ import { useEffect, useState } from "react";
 import { BOARD, getRailroad } from "../data/board.ts";
 import { getCity } from "../data/cities.ts";
 import {
-  actor,
-  bankRailroads,
-  canBuyRailroad,
   cashThreshold,
   cashVisible,
   fullRate,
@@ -16,23 +13,30 @@ import {
   type PlayerId,
 } from "../engine/index.ts";
 import { PLAYER_HEX } from "../render/colors.ts";
-import { useGame } from "../store/gameStore.ts";
+import { isShopping, useGame } from "../store/gameStore.ts";
 import { ActionPanel } from "./ActionPanel.tsx";
 import { money, railroadCount, shortMoney } from "./format.ts";
 import { TokenIcon } from "./TokenIcon.tsx";
 import { RoadSwatch } from "./RoadSwatch.tsx";
 import {
-  DeviceMapStyleField,
-  MapStyleField,
-  RoomMapStyleField,
+  DeviceMapStyleControl,
+  MapStyleRow,
+  RoomMapStyleControl,
 } from "./MapStyleField.tsx";
-import { ViewAngleField } from "./ViewAngleField.tsx";
+import { ViewAngleRow } from "./ViewAngleField.tsx";
+import { BotSpeedRow, SettingRow, SettingsGroup } from "./Settings.tsx";
 import { CloseIcon, MenuIcon, TargetIcon } from "./icons.tsx";
 import { StepArrows } from "./StepArrows.tsx";
+import { DestPointer } from "./DestPointer.tsx";
 import { BoardDisplayFields } from "./BoardDisplayFields.tsx";
 import { RoomSheet } from "./RoomSheet.tsx";
+import { FullscreenField } from "./ScreenTip.tsx";
 import { StandInBanner } from "./StandIn.tsx";
 import { useNet } from "../store/netStore.ts";
+import { NavButton } from "./NavButton.tsx";
+import { RollStage } from "./RollStage.tsx";
+import { TripChip } from "./TripChip.tsx";
+import { PurchaseBar } from "./PurchaseBar.tsx";
 
 // Other players' cash stays secret until it crosses the announce threshold.
 function cashText(
@@ -44,44 +48,6 @@ function cashText(
   return cashVisible(game, viewer, p)
     ? fmt(p.cash)
     : `< ${fmt(cashThreshold(game))}`;
-}
-
-export function PlayerStrip({
-  game,
-  className = "",
-}: {
-  game: GameState;
-  className?: string;
-}) {
-  const setSheet = useGame((s) => s.setSheet);
-  const viewer = useGame((s) => s.localPlayerId);
-  return (
-    <div className={`strip ${className}`}>
-      {game.players.map((p, i) => (
-        <button
-          key={p.id}
-          type="button"
-          className={`chip ${i === game.current ? "active" : ""} ${p.out ? "out" : ""}`}
-          style={{
-            borderColor: i === game.current ? PLAYER_HEX[p.color] : undefined,
-          }}
-          onClick={() => setSheet("players")}
-        >
-          <TokenIcon color={PLAYER_HEX[p.color]} train={p.train} />
-          <span className="chip-text">
-            <span className="chip-name">
-              {p.name}
-              {p.declared && <span className="badge tiny">HOME</span>}
-            </span>
-            <span className="chip-cash">
-              {p.out ? "out" : cashText(game, viewer, p, shortMoney)} ·{" "}
-              {railroadCount(ownedRailroads(game, p.id).length)}
-            </span>
-          </span>
-        </button>
-      ))}
-    </div>
-  );
 }
 
 // Whose turn it is, your cash, and a dot per opponent. Opens the Players sheet.
@@ -165,7 +131,12 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
     ? game.players.find((p) => p.id === fee.payee)
     : null;
   return (
-    <div className="road-card" role="dialog" aria-label={r.name}>
+    <div
+      className="road-card"
+      role="dialog"
+      aria-label={r.name}
+      data-pointer-avoid
+    >
       <div className="road-card-head" style={{ borderColor: r.color }}>
         <RoadSwatch road={r} />
         <span className="road-card-title">
@@ -210,45 +181,6 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
       <div className="road-card-cities">
         {r.cities.map((c) => getCity(c).name).join(" · ")}
       </div>
-      <BuyFromCard game={game} id={id} />
-    </div>
-  );
-}
-
-// Lets the shopper buy the railroad they tapped on the board without hunting for it in the list.
-function BuyFromCard({ game, id }: { game: GameState; id: string }) {
-  const localPlayerId = useGame((s) => s.localPlayerId);
-  const dispatch = useGame((s) => s.dispatch);
-  const select = useGame((s) => s.selectRailroad);
-  const pending = useNet((s) => s.pendingActionId !== null);
-  const me = game.players.find((p) => p.id === localPlayerId);
-  if (
-    !me ||
-    game.phase.kind !== "purchase" ||
-    actor(game) !== me.id ||
-    !bankRailroads(game).includes(id)
-  )
-    return null;
-  const price = getRailroad(id).price;
-  const affordable = canBuyRailroad(game, me, id);
-  return (
-    <div className="road-card-buy">
-      <span className="road-card-cash">
-        {affordable
-          ? `Cash after: ${money(me.cash - price)}`
-          : `You need ${money(price - me.cash)} more.`}
-      </span>
-      <button
-        type="button"
-        className="btn primary"
-        disabled={!affordable || pending}
-        onClick={() => {
-          select(null);
-          dispatch({ type: "buyRailroad", player: me.id, railroad: id });
-        }}
-      >
-        Buy for {money(price)}
-      </button>
     </div>
   );
 }
@@ -382,78 +314,86 @@ function LogSheet({ game }: { game: GameState }) {
   );
 }
 
+const SHEET_LINKS = [
+  { id: "railroads", title: "Railroads", desc: "Owners, prices and fees" },
+  { id: "players", title: "Players", desc: "Cash, trips and holdings" },
+  { id: "log", title: "Game log", desc: "Every roll, payout and sale" },
+] as const;
+
 function SheetLinks() {
   const setSheet = useGame((s) => s.setSheet);
   return (
-    <div className="sheet-links">
-      <button
-        type="button"
-        className="btn"
-        onClick={() => setSheet("railroads")}
-      >
-        Railroads
-      </button>
-      <button type="button" className="btn" onClick={() => setSheet("players")}>
-        Players
-      </button>
-      <button type="button" className="btn" onClick={() => setSheet("log")}>
-        Game log
-      </button>
-    </div>
+    <nav className="sheet-links">
+      {SHEET_LINKS.map((l) => (
+        <button
+          key={l.id}
+          type="button"
+          className="sheet-link"
+          onClick={() => setSheet(l.id)}
+        >
+          <span className="sheet-link-title">{l.title}</span>
+          <span className="sheet-link-desc">{l.desc}</span>
+        </button>
+      ))}
+    </nav>
   );
 }
 
 function MenuSheet() {
   const quit = useGame((s) => s.quitToMenu);
-  const prefs = useGame((s) => s.prefs);
-  const setPrefs = useGame((s) => s.setPrefs);
   const online = useNet((s) => s.route.kind !== "local");
   const role = useNet((s) => s.role);
   const room = useNet((s) => s.room);
-  if (online)
-    return (
-      <Sheet title="Menu">
-        <div className="menu-sheet">
-          <SheetLinks />
-          {role === "host" ? (
-            room && <RoomMapStyleField value={room.config.mapStyle} />
-          ) : (
-            <DeviceMapStyleField />
-          )}
-          <ViewAngleField />
-          <BoardDisplayFields />
-          <RoomSheet />
-        </div>
-      </Sheet>
-    );
+  const host = role === "host";
   return (
     <Sheet title="Menu">
       <div className="menu-sheet">
         <SheetLinks />
-        <div className="field">
-          <span>Bot speed</span>
-          <div className="seg">
-            {(["normal", "fast"] as const).map((sp) => (
-              <button
-                key={sp}
-                type="button"
-                className={prefs.speed === sp ? "on" : ""}
-                onClick={() => setPrefs({ speed: sp })}
+        {!online && (
+          <SettingsGroup title="Gameplay">
+            <BotSpeedRow />
+          </SettingsGroup>
+        )}
+        <SettingsGroup title="Display">
+          {!online ? (
+            <MapStyleRow />
+          ) : host ? (
+            room && (
+              <SettingRow
+                title="Map"
+                desc="Sets the map on the TV and on every phone that matches it."
               >
-                {sp === "normal" ? "Normal" : "Fast"}
-              </button>
-            ))}
+                <RoomMapStyleControl value={room.config.mapStyle} />
+              </SettingRow>
+            )
+          ) : (
+            <SettingRow
+              title="Map"
+              desc="Follow the TV, or pick a different map just for this phone."
+            >
+              <DeviceMapStyleControl />
+            </SettingRow>
+          )}
+          <ViewAngleRow />
+          <FullscreenField />
+        </SettingsGroup>
+        <SettingsGroup title="Railroad markings">
+          <BoardDisplayFields />
+        </SettingsGroup>
+        {online ? (
+          <SettingsGroup title="This game">
+            <RoomSheet />
+          </SettingsGroup>
+        ) : (
+          <div className="menu-sheet-foot">
+            <p className="hint">
+              Your game saves automatically. Pick it back up from the main menu.
+            </p>
+            <button type="button" className="btn" onClick={quit}>
+              Main menu
+            </button>
           </div>
-        </div>
-        <MapStyleField />
-        <ViewAngleField />
-        <BoardDisplayFields />
-        <p className="hint">
-          Your game saves automatically. You can continue it from the main menu.
-        </p>
-        <button type="button" className="btn" onClick={quit}>
-          Main menu
-        </button>
+        )}
       </div>
     </Sheet>
   );
@@ -547,7 +487,7 @@ export function Toasts({ everyone = false }: { everyone?: boolean }) {
   }, [shown]);
 
   return (
-    <div className="toasts" aria-live="polite">
+    <div className="toasts" aria-live="polite" data-pointer-avoid>
       {shown.map((n) => (
         <div key={n.key} className={`toast toast-${n.kind}`}>
           {n.color && <span className="dot" style={{ background: n.color }} />}
@@ -631,10 +571,15 @@ export function Hud() {
   const setSheet = useGame((s) => s.setSheet);
   const requestFocus = useGame((s) => s.requestFocus);
   const selectedRailroad = useGame((s) => s.selectedRailroad);
+  const shopping = useGame(isShopping);
   const online = useNet((s) => s.route.kind !== "local");
   if (!game) return null;
+  // While shopping, a railroad for sale is shown by its card in the purchase bar instead.
+  const roadCard =
+    selectedRailroad && !(shopping && game.owners[selectedRailroad] === null);
   return (
-    <div className="hud">
+    <div className={`hud${shopping ? " shopping" : ""}`}>
+      <DestPointer game={game} tv={false} />
       <StepArrows />
       <TurnPill game={game} />
       <div className="tools">
@@ -655,9 +600,15 @@ export function Hud() {
           <TargetIcon />
         </button>
       </div>
-      <ActionPanel />
+      <div className="corner">
+        <TripChip game={game} />
+        <ActionPanel />
+      </div>
+      <NavButton />
+      <RollStage />
       {online && <StandInBanner />}
-      {selectedRailroad && <RailroadCard game={game} id={selectedRailroad} />}
+      <PurchaseBar />
+      {roadCard && <RailroadCard game={game} id={selectedRailroad} />}
       <Toasts />
       <ErrorToast />
       {sheet === "railroads" && <RailroadsSheet game={game} />}

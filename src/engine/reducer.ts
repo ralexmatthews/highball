@@ -43,6 +43,7 @@ import type {
   Player,
   Resume,
   RollKind,
+  RollRecord,
 } from "./types.ts";
 
 const LOG_LIMIT = 300;
@@ -85,6 +86,7 @@ function recordRoll(
   kind: RollKind,
   white: [number, number] | null,
   red: number | null,
+  landed: Pick<RollRecord, "region" | "city" | "void"> = {},
 ) {
   s.lastRoll = {
     player: p.id,
@@ -92,6 +94,7 @@ function recordRoll(
     white,
     red,
     seq: (s.lastRoll?.seq ?? 0) + 1,
+    ...landed,
   };
 }
 
@@ -388,7 +391,7 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
       fail("Not time to roll for a home region");
     const r = rollTable(s);
     const region = lookup(REGION_TABLE, r.parity, r.sum);
-    recordRoll(s, p, "homeRegion", r.white, r.red);
+    recordRoll(s, p, "homeRegion", r.white, r.red, { region });
     log(
       s,
       "roll",
@@ -402,9 +405,14 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
     if (s.phase.kind !== "homeCity") fail("Not time to roll for a home city");
     const r = rollTable(s);
     const city = lookup(CITY_TABLES[s.phase.region], r.parity, r.sum);
-    recordRoll(s, p, "homeCity", r.white, r.red);
+    const taken = homesTaken(s).includes(city);
+    recordRoll(s, p, "homeCity", r.white, r.red, {
+      region: s.phase.region,
+      city,
+      void: taken,
+    });
     const name = getCity(city).name;
-    if (homesTaken(s).includes(city)) {
+    if (taken) {
       log(
         s,
         "roll",
@@ -456,7 +464,7 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
       fail("Not time to roll for a destination");
     const r = rollTable(s);
     const region = lookup(REGION_TABLE, r.parity, r.sum);
-    recordRoll(s, p, "region", r.white, r.red);
+    recordRoll(s, p, "region", r.white, r.red, { region });
     log(
       s,
       "roll",
@@ -487,10 +495,11 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
     const r = rollTable(s);
     const region: RegionId = s.phase.region;
     const city = lookup(CITY_TABLES[region], r.parity, r.sum);
-    recordRoll(s, p, "city", r.white, r.red);
-    const here = cityOfPlayer(p);
     // Rolling the city you're in, or its twin on the same dot, loses the turn.
-    if (nodeOfCity(city) === p.at) {
+    const lost = nodeOfCity(city) === p.at;
+    recordRoll(s, p, "city", r.white, r.red, { region, city, void: lost });
+    const here = cityOfPlayer(p);
+    if (lost) {
       log(
         s,
         "roll",

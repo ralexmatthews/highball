@@ -32,6 +32,26 @@ describe("automation", () => {
     expect(apply(s, next!.action).error).toBeUndefined();
   });
 
+  it("holds a bot's next roll for the TV's destination reveal", () => {
+    const s = newGame(3);
+    s.current = 1;
+    s.lastRoll = {
+      player: "p1",
+      kind: "homeCity",
+      white: [1, 2],
+      red: 3,
+      seq: 2,
+      region: "Plains",
+      city: "Denver",
+    };
+    const plain = nextAutoAction(s, opts);
+    const tv = nextAutoAction(s, { ...opts, revealPause: true });
+    expect(tv!.delay).toBeGreaterThan(plain!.delay);
+    s.lastRoll = { ...s.lastRoll, city: undefined };
+    const afterRegion = nextAutoAction(s, { ...opts, revealPause: true });
+    expect(afterRegion!.delay).toBeLessThan(tv!.delay);
+  });
+
   it("asks the human at a city with several exits", () => {
     let s = midGame(["Chicago", "Boston"], { destination: "New Orleans" });
     s = must({ ...s, rng: rngFor([3, 3]) }, { type: "rollMove", player: "p0" });

@@ -11,9 +11,10 @@ import {
 import { BOARD, cityPoint, type NodeId } from "../data/board.ts";
 import { targetCity, type Player } from "../engine/index.ts";
 import { useGame } from "../store/gameStore.ts";
+import { useNet } from "../store/netStore.ts";
 import { PLAYER_HEX } from "./colors.ts";
 import { LAYER, toWorld } from "./coords.ts";
-import { tokenMotion } from "./shared.ts";
+import { rectGeo, tokenMotion } from "./shared.ts";
 import { tokenGeometry } from "./tokenShapes.ts";
 
 const TOKEN_SCALE = 0.12;
@@ -242,8 +243,33 @@ function OverviewMarks() {
   );
 }
 
+// The TV marks each player's home with a diamond in their color, just south of the city.
+const HOME_MARK_SIZE = 0.055;
+const HOME_MARK_BORDER = 0.012;
+const HOME_MARK_OFFSET = 0.075;
+
+function HomeMark({ city, color }: { city: string; color: string }) {
+  const [x, z] = toWorld(...cityPoint(city));
+  const at = [x, LAYER.highlight, z + HOME_MARK_OFFSET] as const;
+  return (
+    <group position={at} rotation-y={Math.PI / 4}>
+      <mesh
+        geometry={rectGeo}
+        scale={HOME_MARK_SIZE + HOME_MARK_BORDER * 2}
+        renderOrder={6}
+      >
+        <meshBasicMaterial color="#ffffff" depthWrite={false} />
+      </mesh>
+      <mesh geometry={rectGeo} scale={HOME_MARK_SIZE} renderOrder={6.1}>
+        <meshBasicMaterial color={color} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
 export function Pieces() {
   const players = useGame((s) => s.game?.players);
+  const tv = useNet((s) => s.route.kind === "tv");
   const grain = useMemo(() => grainTexture(), []);
   if (!players) return null;
   const live = players.filter((p) => !p.out);
@@ -287,6 +313,17 @@ export function Pieces() {
         return <Token key={p.id} player={p} offset={offset} grain={grain} />;
       })}
       <OverviewMarks />
+      {tv &&
+        live.map(
+          (p) =>
+            p.home && (
+              <HomeMark
+                key={`${p.id}-home`}
+                city={p.home}
+                color={PLAYER_HEX[p.color]}
+              />
+            ),
+        )}
       {discs.map((d) => (
         <Disc
           key={d.key}

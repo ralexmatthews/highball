@@ -60,6 +60,7 @@ export class BotScheduler {
     const next = nextAutoAction(room.game, {
       speed: room.config.speed,
       seat: (id) => seatAutoFor(room, id),
+      revealPause: true,
     });
     if (next === null) return;
     const { code, rev } = room;

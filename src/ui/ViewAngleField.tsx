@@ -1,14 +1,15 @@
 import { MAX_VIEW_ANGLE, useGame } from "../store/gameStore.ts";
+import { SettingRow } from "./Settings.tsx";
 
 // How far the board leans back, per device. Slid right is straight down.
-export function ViewAngleField() {
+export function ViewAngleSlider() {
   const viewAngle = useGame((s) => s.prefs.viewAngle);
   const setPrefs = useGame((s) => s.setPrefs);
   return (
-    <label className="field view-angle">
-      <span>Board view</span>
+    <span className="view-angle">
       <input
         type="range"
+        aria-label="Board view"
         min={0}
         max={MAX_VIEW_ANGLE}
         step={1}
@@ -21,6 +22,26 @@ export function ViewAngleField() {
         <span>Tilted</span>
         <span>Top-down</span>
       </span>
-    </label>
+    </span>
+  );
+}
+
+export function ViewAngleRow() {
+  return (
+    <SettingRow
+      title="Board view"
+      desc="Lean the board back for depth, or look straight down on it."
+    >
+      <ViewAngleSlider />
+    </SettingRow>
+  );
+}
+
+export function ViewAngleField() {
+  return (
+    <div className="field">
+      <span>Board view</span>
+      <ViewAngleSlider />
+    </div>
   );
 }

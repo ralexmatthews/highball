@@ -6,6 +6,7 @@ import { Highlights } from "./Highlights.tsx";
 import { Labels } from "./Labels.tsx";
 import { Pieces } from "./Pieces.tsx";
 import { Tracks } from "./Tracks.tsx";
+import { DestProjector } from "./DestProjector.tsx";
 import { useMapStyle } from "../store/mapStyle.ts";
 import { DEEP, WATER } from "./baseMap.ts";
 
@@ -54,6 +55,7 @@ export function Board() {
       <Highlights />
       <Pieces />
       <CameraRig />
+      <DestProjector />
     </Canvas>
   );
 }

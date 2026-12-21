@@ -33,11 +33,20 @@ const DELAYS: Record<BotSpeed, { step: number; roll: number; think: number }> =
 // Held when the turn passes, so everyone can see where the last train stopped.
 export const TURN_PAUSE_MS = 500;
 
-function delayFor(action: Action, speed: BotSpeed): number {
-  const d = DELAYS[speed];
+// With a TV watching, a bot's next roll waits for the region or city it just landed to show.
+const REVEAL_PAUSE: Record<BotSpeed, { region: number; city: number }> = {
+  normal: { region: 2400, city: 3800 },
+  fast: { region: 1400, city: 2200 },
+};
+
+function delayFor(state: GameState, action: Action, opts: AutoOptions): number {
+  const d = DELAYS[opts.speed];
   if (action.type === "step") return d.step;
-  if (action.type.startsWith("roll")) return d.roll;
-  return d.think;
+  if (!action.type.startsWith("roll")) return d.think;
+  const landed = state.lastRoll;
+  if (!opts.revealPause || !landed?.region) return d.roll;
+  const pause = REVEAL_PAUSE[opts.speed];
+  return Math.max(d.roll, landed.city ? pause.city : pause.region);
 }
 
 // Per-player automation settings. A stand-in is a bot playing for an absent human.
@@ -50,6 +59,7 @@ export interface SeatAuto {
 export interface AutoOptions {
   speed: BotSpeed;
   seat: (id: PlayerId) => SeatAuto;
+  revealPause?: boolean;
 }
 
 // Single-player: the same settings for whichever human is acting.
@@ -93,7 +103,7 @@ export function nextAutoAction(
   const seat = opts.seat(who);
   if (p.isBot || seat.standIn) {
     const action = chooseAction(state, who);
-    return { action, delay: delayFor(action, opts.speed) };
+    return { action, delay: delayFor(state, action, opts) };
   }
   if (seat.auctionDropout && seat.auctionDropout === auctionKey(state)) {
     return {

@@ -13,6 +13,7 @@ import {
 import { PLAYER_HEX, PLAYER_LABEL } from "../render/colors.ts";
 import { useGame } from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
+import { ScreenTip } from "./ScreenTip.tsx";
 import { takenColors } from "./seats.ts";
 import { TokenIcon } from "./TokenIcon.tsx";
 
@@ -236,6 +237,7 @@ export function Join() {
           <h1 className="menu-title small">Join game</h1>
           <CodeField key={code} code={code} />
         </div>
+        <ScreenTip beforeJoin />
         {missing && (
           <p className="notice">
             Couldn't find game <b>{code}</b>. Check the code on the TV.
@@ -258,9 +260,6 @@ export function Join() {
         {room?.status === "lobby" && <JoinForm seats={room.seats} />}
         {room && room.status !== "lobby" && <SeatPicker seats={room.seats} />}
         <div className="join-foot">
-          {room?.status === "lobby" && (
-            <ReclaimSeat label="Already playing? Enter your 4-digit seat code" />
-          )}
           <button type="button" className="btn ghost small" onClick={leaveRoom}>
             Back to menu
           </button>

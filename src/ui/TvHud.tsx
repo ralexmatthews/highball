@@ -1,43 +1,31 @@
 import { useState } from "react";
-import { getCity } from "../data/cities.ts";
 import {
   actor,
-  currentPlayer,
   getPlayer,
-  payout,
-  targetCity,
   type GameState,
+  type PlayerId,
 } from "../engine/index.ts";
 import { PLAYER_HEX } from "../render/colors.ts";
 import { useGame } from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
 import { Dice } from "./Dice.tsx";
-import { money } from "./format.ts";
-import { GameOver, PlayerStrip, Toasts } from "./Hud.tsx";
+import { GameOver, Toasts } from "./Hud.tsx";
+import { TargetIcon } from "./icons.tsx";
 import { roomUrl } from "./nav.ts";
-import { RecoverHost, SeatCodes } from "./RoomSheet.tsx";
+import { RecoverHost, SeatCodePop } from "./RoomSheet.tsx";
 import { RoomMapStyleField } from "./MapStyleField.tsx";
 import { ViewAngleField } from "./ViewAngleField.tsx";
 import { StandInBanner } from "./StandIn.tsx";
+import { DestPointer } from "./DestPointer.tsx";
+import { TvPlayerBar } from "./TvPlayerBar.tsx";
 import { actorStatus } from "./status.ts";
-
-function tripText(game: GameState): string | null {
-  const p = currentPlayer(game);
-  const target = targetCity(p);
-  if (!target) return null;
-  if (p.declared)
-    return `${p.name} has declared and is heading home to ${getCity(target).name}`;
-  const from = p.origin;
-  if (!from) return null;
-  return `${p.name}: ${getCity(from).name} → ${getCity(target).name} · pays ${money(payout(from, target))}`;
-}
+import { RollStage } from "./RollStage.tsx";
 
 function StatusBar({ game }: { game: GameState }) {
   const who = actor(game);
   const acting = who ? getPlayer(game, who) : null;
   const roller = game.lastRoll ? getPlayer(game, game.lastRoll.player) : null;
   if (game.phase.kind === "gameOver") return null;
-  const trip = tripText(game);
   return (
     <div
       className="tv-status"
@@ -61,7 +49,6 @@ function StatusBar({ game }: { game: GameState }) {
           )}
           {acting ? actorStatus(game, acting) : ""}
         </div>
-        {trip && <div className="tv-status-sub">{trip}</div>}
       </div>
     </div>
   );
@@ -96,7 +83,6 @@ function RoomChip() {
                   Host code <b className="code">{room.hostRejoinCode}</b>
                 </div>
               )}
-              <SeatCodes />
               <RoomMapStyleField value={room.config.mapStyle} />
             </>
           ) : (
@@ -108,23 +94,48 @@ function RoomChip() {
           </button>
         </div>
       )}
+      <Recenter />
     </div>
   );
 }
 
-// Board-only overlay for the shared TV: who's playing, what's happening, nothing to press.
+// Shown once the map has been moved off the train; the camera also returns on its own.
+function Recenter() {
+  const free = useGame((s) => s.cameraFree);
+  const requestFocus = useGame((s) => s.requestFocus);
+  if (!free) return null;
+  return (
+    <button type="button" className="tv-recenter" onClick={requestFocus}>
+      <TargetIcon />
+      Follow train
+    </button>
+  );
+}
+
+// Board overlay for the shared TV: what's happening now and every player's ticket.
 export function TvHud() {
   const game = useGame((s) => s.game);
+  const host = useNet((s) => s.role === "host");
+  const [picked, setPicked] = useState<PlayerId | null>(null);
   if (!game) return null;
   return (
     <div className="hud tv-hud">
-      <PlayerStrip game={game} className="tv" />
+      <div className="tv-top" data-pointer-avoid>
+        <StatusBar game={game} />
+        <Toasts everyone />
+      </div>
       <RoomChip />
-      <Toasts everyone />
       <div className="tv-bottom">
         <StandInBanner tv />
-        <StatusBar game={game} />
       </div>
+      <DestPointer game={game} tv />
+      <TvPlayerBar
+        game={game}
+        picked={host ? picked : null}
+        onPick={host ? setPicked : undefined}
+        panel={picked && <SeatCodePop key={picked} playerId={picked} />}
+      />
+      <RollStage everyone />
       {game.phase.kind === "gameOver" && <GameOver game={game} />}
     </div>
   );

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { BOARD } from "../data/board.ts";
 import {
+  actor,
   apply,
   createGame,
   ownedRailroads,
@@ -126,6 +127,17 @@ export function myRailroads(game: GameState, me: PlayerId | null): string[] {
 }
 
 // In single-player the one human is the local player.
+// The local player is choosing what to buy: the purchase bar is up and the board stays whole.
+export function isShopping(
+  s: Pick<GameStore, "game" | "localPlayerId">,
+): boolean {
+  return (
+    s.game?.phase.kind === "purchase" &&
+    s.localPlayerId !== null &&
+    actor(s.game) === s.localPlayerId
+  );
+}
+
 export function soloPlayerId(game: GameState): PlayerId | null {
   return game.players.find((p) => !p.isBot)?.id ?? null;
 }

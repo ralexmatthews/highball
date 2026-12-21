@@ -1,9 +1,16 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { Color, InstancedMesh, MeshBasicMaterial, Object3D } from "three";
-import { BOARD } from "../data/board.ts";
-import { myRailroads, useGame } from "../store/gameStore.ts";
+import { BOARD, type BoardEdge } from "../data/board.ts";
+import { isShopping, myRailroads, useGame } from "../store/gameStore.ts";
 import { useMapStyle } from "../store/mapStyle.ts";
+import { useNet } from "../store/netStore.ts";
 import { PLAYER_HEX } from "./colors.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
 import { legendCells } from "./legend.ts";
@@ -55,8 +62,8 @@ function placeMarks(
 }
 
 // Railroads with an owner, sorted and joined, when this device colors them by owner.
-function useOwnedKey(): string {
-  const show = useGame((s) => s.prefs.showOwners);
+function useOwnedKey(tv: boolean): string {
+  const show = useGame((s) => s.prefs.showOwners) || tv;
   const owners = useGame((s) => s.game?.owners);
   if (!show || !owners) return "";
   return Object.keys(owners)
@@ -66,10 +73,18 @@ function useOwnedKey(): string {
 }
 
 export function Tracks() {
-  const ownedKey = useOwnedKey();
-  const marks = useMemo(
-    () => buildTrackMarks(BOARD, new Set(ownedKey ? ownedKey.split(",") : [])),
+  const tv = useNet((s) => s.route.kind === "tv");
+  const ownedKey = useOwnedKey(tv);
+  const ownedIds = useMemo(
+    () => (ownedKey ? ownedKey.split(",") : []),
     [ownedKey],
+  );
+  const marks = useMemo(
+    () =>
+      tv
+        ? { circles: [], rects: [] }
+        : buildTrackMarks(BOARD, new Set(ownedIds)),
+    [tv, ownedIds],
   );
   const realistic = useMapStyle() === "realistic";
   const circles = useRef<InstancedMesh>(null);
@@ -128,9 +143,8 @@ export function Tracks() {
           <meshBasicMaterial depthWrite={false} />
         </instancedMesh>
       </group>
-      {ownedKey && (
-        <Ownership key={`owned:${ownedKey}`} ids={ownedKey.split(",")} />
-      )}
+      {tv && <BankLines key={`bank:${ownedKey}`} owned={ownedIds} />}
+      {ownedKey && <Ownership key={`owned:${ownedKey}`} ids={ownedIds} />}
       <Highlight />
     </group>
   );
@@ -139,29 +153,35 @@ export function Tracks() {
 // Owned railroads: a thick solid line in the owner's color over a dark outline.
 const OWNED_WIDTH = 1.8;
 const OWNED_CASING = 0.5;
+// The TV draws railroads still with the bank as one plain line, without their patterns.
+const BANK_LINE_COLOR = "#8d948a";
+const BANK_LINE_WIDTH = 0.9;
 
-function Ownership({ ids }: { ids: string[] }) {
-  const owners = useGame((s) => s.game?.owners);
-  const players = useGame((s) => s.game?.players);
+// Each edge as a straight bar with round joints, colored per railroad, optionally over a casing.
+function SolidLines({
+  edges,
+  colorOf,
+  width,
+  casing,
+  order = 1.5,
+}: {
+  edges: BoardEdge[];
+  colorOf: (railroad: string) => string;
+  width: number;
+  casing: number | null;
+  // Render order of the fill; any casing draws just under it.
+  order?: number;
+}) {
   const bars = useRef<InstancedMesh>(null);
   const joints = useRef<InstancedMesh>(null);
   const casingBars = useRef<InstancedMesh>(null);
   const casingJoints = useRef<InstancedMesh>(null);
-  const edges = useMemo(() => {
-    const want = new Set(ids);
-    return BOARD.edges.filter((e) => want.has(e.railroad));
-  }, [ids]);
 
   useLayoutEffect(() => {
-    if (!players || !owners) return;
-    const hexOf = (railroad: string) => {
-      const owner = players.find((p) => p.id === owners[railroad]);
-      return owner ? PLAYER_HEX[owner.color] : "#000";
-    };
     const place = (
       barMesh: InstancedMesh | null,
       jointMesh: InstancedMesh | null,
-      width: number,
+      w: number,
       colored: boolean,
     ) => {
       if (!barMesh || !jointMesh) return;
@@ -171,7 +191,7 @@ function Ownership({ ids }: { ids: string[] }) {
         const [bx, bz] = toWorld(x2, y2);
         dummy.position.set((ax + bx) / 2, LAYER.ownership, (az + bz) / 2);
         dummy.rotation.set(0, -Math.atan2(bz - az, bx - ax), 0);
-        dummy.scale.set(Math.hypot(bx - ax, bz - az), 1, width * S);
+        dummy.scale.set(Math.hypot(bx - ax, bz - az), 1, w * S);
         dummy.updateMatrix();
         barMesh.setMatrixAt(i, dummy.matrix);
         // Round caps at both ends fill the gaps where the line bends.
@@ -181,12 +201,12 @@ function Ownership({ ids }: { ids: string[] }) {
         ].forEach(([x, z], k) => {
           dummy.position.set(x ?? 0, LAYER.ownership, z ?? 0);
           dummy.rotation.set(0, 0, 0);
-          dummy.scale.setScalar((width / 2) * S);
+          dummy.scale.setScalar((w / 2) * S);
           dummy.updateMatrix();
           jointMesh.setMatrixAt(i * 2 + k, dummy.matrix);
         });
         if (colored) {
-          color.set(hexOf(e.railroad));
+          color.set(colorOf(e.railroad));
           barMesh.setColorAt(i, color);
           jointMesh.setColorAt(i * 2, color);
           jointMesh.setColorAt(i * 2 + 1, color);
@@ -197,47 +217,88 @@ function Ownership({ ids }: { ids: string[] }) {
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
       }
     };
-    place(
-      casingBars.current,
-      casingJoints.current,
-      OWNED_WIDTH + OWNED_CASING,
-      false,
-    );
-    place(bars.current, joints.current, OWNED_WIDTH, true);
-  }, [edges, owners, players]);
+    if (casing !== null)
+      place(casingBars.current, casingJoints.current, width + casing, false);
+    place(bars.current, joints.current, width, true);
+  }, [edges, colorOf, width, casing]);
 
   if (edges.length === 0) return null;
   return (
     <group>
-      <instancedMesh
-        ref={casingBars}
-        args={[rectGeo, undefined, edges.length]}
-        renderOrder={1}
-      >
-        <meshBasicMaterial color={CASING} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh
-        ref={casingJoints}
-        args={[circleGeo, undefined, edges.length * 2]}
-        renderOrder={1}
-      >
-        <meshBasicMaterial color={CASING} depthWrite={false} />
-      </instancedMesh>
+      {casing !== null && (
+        <>
+          <instancedMesh
+            ref={casingBars}
+            args={[rectGeo, undefined, edges.length]}
+            renderOrder={order - 0.5}
+          >
+            <meshBasicMaterial color={CASING} depthWrite={false} />
+          </instancedMesh>
+          <instancedMesh
+            ref={casingJoints}
+            args={[circleGeo, undefined, edges.length * 2]}
+            renderOrder={order - 0.5}
+          >
+            <meshBasicMaterial color={CASING} depthWrite={false} />
+          </instancedMesh>
+        </>
+      )}
       <instancedMesh
         ref={bars}
         args={[rectGeo, undefined, edges.length]}
-        renderOrder={1.5}
+        renderOrder={order}
       >
         <meshBasicMaterial depthWrite={false} />
       </instancedMesh>
       <instancedMesh
         ref={joints}
         args={[circleGeo, undefined, edges.length * 2]}
-        renderOrder={1.5}
+        renderOrder={order}
       >
         <meshBasicMaterial depthWrite={false} />
       </instancedMesh>
     </group>
+  );
+}
+
+function edgesOf(ids: string[], keep: boolean): BoardEdge[] {
+  const want = new Set(ids);
+  return BOARD.edges.filter((e) => want.has(e.railroad) === keep);
+}
+
+function Ownership({ ids }: { ids: string[] }) {
+  const owners = useGame((s) => s.game?.owners);
+  const players = useGame((s) => s.game?.players);
+  const edges = useMemo(() => edgesOf(ids, true), [ids]);
+  const colorOf = useCallback(
+    (railroad: string) => {
+      const owner = players?.find((p) => p.id === owners?.[railroad]);
+      return owner ? PLAYER_HEX[owner.color] : "#000";
+    },
+    [owners, players],
+  );
+  return (
+    <SolidLines
+      edges={edges}
+      colorOf={colorOf}
+      width={OWNED_WIDTH}
+      casing={OWNED_CASING}
+    />
+  );
+}
+
+const bankColor = () => BANK_LINE_COLOR;
+
+function BankLines({ owned }: { owned: string[] }) {
+  const edges = useMemo(() => edgesOf(owned, false), [owned]);
+  return (
+    <SolidLines
+      edges={edges}
+      colorOf={bankColor}
+      width={BANK_LINE_WIDTH}
+      casing={null}
+      order={0.8}
+    />
   );
 }
 
@@ -246,6 +307,8 @@ const GLOW_B = new Color("#ffef7a");
 const RING_A = new Color("#b88a00");
 const RING_B = new Color("#ffcc1a");
 const GLOW_WIDTH = 5.5;
+// While shopping the whole board is up, so the picked railroad's band is drawn wider.
+const SHOP_GLOW_WIDTH = 11;
 const RING_WIDTH = 2.2;
 
 type Seg = [number, number, number, number];
@@ -267,6 +330,7 @@ function placeBars(mesh: InstancedMesh | null, segs: Seg[], width: number) {
 // The local player's network (steady) and the selected railroad (pulsing).
 function Highlight() {
   const selected = useGame((s) => s.selectedRailroad);
+  const shopping = useGame(isShopping);
   const highlightMine = useGame((s) => s.prefs.highlightMine);
   const game = useGame((s) => s.game);
   const localPlayerId = useGame((s) => s.localPlayerId);
@@ -277,13 +341,28 @@ function Highlight() {
   return (
     <>
       {mine && <Glow key={`mine:${mine}`} ids={mine} pulse={false} />}
-      {selected && <Glow key={`sel:${selected}`} ids={selected} pulse />}
+      {selected && (
+        <Glow
+          key={`sel:${selected}`}
+          ids={selected}
+          pulse
+          width={shopping ? SHOP_GLOW_WIDTH : GLOW_WIDTH}
+        />
+      )}
     </>
   );
 }
 
 // Highlighter band under railroads' track, and a ring around each one's legend card.
-function Glow({ ids: key, pulse }: { ids: string; pulse: boolean }) {
+function Glow({
+  ids: key,
+  pulse,
+  width = GLOW_WIDTH,
+}: {
+  ids: string;
+  pulse: boolean;
+  width?: number;
+}) {
   const bars = useRef<InstancedMesh>(null);
   const joints = useRef<InstancedMesh>(null);
   const ringBars = useRef<InstancedMesh>(null);
@@ -334,7 +413,7 @@ function Glow({ ids: key, pulse }: { ids: string; pulse: boolean }) {
   }, [key]);
 
   useLayoutEffect(() => {
-    placeBars(bars.current, shape.track, GLOW_WIDTH);
+    placeBars(bars.current, shape.track, width);
     placeBars(ringBars.current, shape.ring, RING_WIDTH);
     // Round joints fill the gaps where the track bends.
     const jm = joints.current;
@@ -343,12 +422,12 @@ function Glow({ ids: key, pulse }: { ids: string; pulse: boolean }) {
       const [wx, wz] = toWorld(x1, y1);
       dummy.position.set(wx, LAYER.selection, wz);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar((GLOW_WIDTH / 2) * S);
+      dummy.scale.setScalar((width / 2) * S);
       dummy.updateMatrix();
       jm.setMatrixAt(i, dummy.matrix);
     });
     jm.instanceMatrix.needsUpdate = true;
-  }, [shape]);
+  }, [shape, width]);
 
   useFrame(() => {
     if (!pulse) return;

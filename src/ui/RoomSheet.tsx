@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { normalizeDigits } from "../net/codes.ts";
 import { HOST_CODE_DIGITS } from "../net/protocol.ts";
-import { PLAYER_HEX } from "../render/colors.ts";
+import type { PlayerId } from "../engine/index.ts";
 import { useNet } from "../store/netStore.ts";
+import { seatCode } from "./seats.ts";
 
 // Room details and recovery codes, shown in the in-game menu on a phone.
 export function RoomSheet() {
@@ -49,55 +50,35 @@ export function RoomSheet() {
   );
 }
 
-// Host only: each seat's rejoin code, hidden until tapped.
-export function SeatCodes() {
+// Host only: one player's rejoin code, hidden until asked for.
+export function SeatCodePop({ playerId }: { playerId: PlayerId }) {
   const room = useNet((s) => s.room);
   const codes = useNet((s) => s.revealedCodes);
   const revealCodes = useNet((s) => s.revealCodes);
-  const [shown, setShown] = useState<Set<number>>(() => new Set());
-  if (!room) return null;
-  if (!codes)
-    return (
-      <button type="button" className="btn small" onClick={revealCodes}>
-        Seat codes
-      </button>
-    );
+  const [shown, setShown] = useState(false);
+  const seat = room ? seatCode(room.seats, codes, playerId) : null;
+  if (!seat) return null;
   return (
-    <ul className="seat-codes">
-      {room.seats
-        .filter((s) => s.kind === "human")
-        .map((s) => {
-          const code = codes.find((c) => c.index === s.index)?.rejoinCode;
-          const on = shown.has(s.index);
-          return (
-            <li key={s.index}>
-              <span
-                className="dot"
-                style={{ background: PLAYER_HEX[s.color] }}
-              />
-              <span className="seat-codes-name">{s.name}</span>
-              <button
-                type="button"
-                className={`btn small ${on ? "" : "ghost"}`}
-                onClick={() =>
-                  setShown((prev) => {
-                    const next = new Set(prev);
-                    if (on) next.delete(s.index);
-                    else next.add(s.index);
-                    return next;
-                  })
-                }
-              >
-                {on ? (
-                  <span className="code">{code ?? "—"}</span>
-                ) : (
-                  "Tap to reveal"
-                )}
-              </button>
-            </li>
-          );
-        })}
-    </ul>
+    <div className="seat-code-pop">
+      <span className="lobby-label">Seat code</span>
+      {shown ? (
+        <b className="code">{seat.code ?? "…"}</b>
+      ) : (
+        <button
+          type="button"
+          className="btn small"
+          onClick={() => {
+            if (!codes) revealCodes();
+            setShown(true);
+          }}
+        >
+          Show code
+        </button>
+      )}
+      <span className="hint">
+        Enter it on another phone to take this seat back.
+      </span>
+    </div>
   );
 }
 

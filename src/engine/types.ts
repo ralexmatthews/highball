@@ -117,6 +117,11 @@ export interface RollRecord {
   white: [number, number] | null;
   red: number | null;
   seq: number;
+  // What a home or destination roll landed on. Absent in saves from before it was recorded.
+  region?: RegionId;
+  city?: City;
+  // The city roll didn't stick: someone's home already, or where the player stands.
+  void?: boolean;
 }
 
 export type LogKind =
