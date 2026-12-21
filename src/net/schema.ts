@@ -54,6 +54,11 @@ export const ActionSchema = v.variant("type", [
     player,
     railroad: shortText,
   }),
+  v.strictObject({
+    type: v.literal("sellToBank"),
+    player,
+    railroad: shortText,
+  }),
   v.strictObject({ type: v.literal("bid"), player, amount: nonNegInt }),
   bare("passBid"),
 ]);

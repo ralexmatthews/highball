@@ -429,8 +429,9 @@ function Glow({
     jm.instanceMatrix.needsUpdate = true;
   }, [shape, width]);
 
-  useFrame(() => {
+  useFrame(({ invalidate }) => {
     if (!pulse) return;
+    invalidate();
     const t = 0.5 + Math.sin(performance.now() / 260) * 0.5;
     glow.color.lerpColors(GLOW_A, GLOW_B, t);
     ringMat.color.lerpColors(RING_A, RING_B, t);

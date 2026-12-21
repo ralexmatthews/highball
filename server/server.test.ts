@@ -134,6 +134,13 @@ describe("multiplayer server", () => {
     expect(((await info.json()) as { status: string }).status).toBe("over");
   }, 90_000);
 
+  it("compresses socket messages", async () => {
+    const srv = await boot();
+    const c = await TestClient.open(srv);
+    clients.push(c);
+    expect(c.ws.extensions).toContain("permessage-deflate");
+  });
+
   it("rejects malformed messages and bad hellos", async () => {
     const srv = await boot();
     const { code, a } = await table(srv, 0);

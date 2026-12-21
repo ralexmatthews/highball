@@ -18,6 +18,7 @@ import {
   SUPERCHIEF_PRICE,
 } from "./constants.ts";
 import {
+  bankSalePrice,
   cashThreshold,
   cashVisible,
   actor,
@@ -675,6 +676,31 @@ describe("debt and auctions", () => {
     expect(s.players[0]!.cash).toBe(PAY + half - FOREIGN_FEE);
     // Nothing left to afford, so the purchase is skipped and the turn ends.
     expect(s.current).toBe(1);
+  });
+
+  it("sells straight to the bank at half price, with no auction", () => {
+    const pre = inDebt(true);
+    expect(
+      apply(pre, { type: "sellToBank", player: P0, railroad: "gmo" }).error,
+    ).toBeDefined();
+    const s = must(pre, { type: "sellToBank", player: P0, railroad: "wp" });
+    expect(s.owners["wp"]).toBeNull();
+    expect(bankSalePrice("wp")).toBe(getRailroad("wp").price / 2);
+    expect(s.players[0]!.cash).toBe(PAY + bankSalePrice("wp") - FOREIGN_FEE);
+    expect(
+      s.log.some((e) => e.kind === "sell" && /bank bought/.test(e.text)),
+    ).toBe(true);
+    expect(s.current).toBe(1);
+  });
+
+  it("only sells to the bank to pay a debt", () => {
+    const s = midGame(["Chicago", "Boston", "Miami"], {
+      destination: "St. Louis",
+    });
+    s.owners["wp"] = P0;
+    expect(
+      apply(s, { type: "sellToBank", player: P0, railroad: "wp" }).error,
+    ).toMatch(/owe/);
   });
 
   it("runs an auction to the highest bidder", () => {

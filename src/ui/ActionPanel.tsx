@@ -5,7 +5,7 @@ import { REGION_IDS, REGIONS } from "../data/regions.ts";
 import {
   actor,
   AUCTION_INCREMENT,
-  auctionMinBid,
+  bankSalePrice,
   canDeclare,
   atHome,
   currentPlayer,
@@ -193,30 +193,53 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
       return (
         <>
           <div className="prompt">
-            You owe {money(owed)} but have {money(p.cash)}. Auction a railroad:
+            You owe {money(owed)} but have {money(p.cash)}. Sell a railroad:
+          </div>
+          <div className="hint">
+            At auction the other players can bid it up; the bank pays half price
+            and keeps it from them.
           </div>
           <div className="options">
             {ownedRailroads(game, id).map((rid) => {
               const r = getRailroad(rid);
+              const half = money(bankSalePrice(rid));
               return (
-                <button
-                  key={rid}
-                  type="button"
-                  className="option"
-                  onClick={() =>
-                    dispatch({
-                      type: "sellRailroad",
-                      player: id,
-                      railroad: rid,
-                    })
-                  }
-                >
-                  <RoadSwatch road={r} />
-                  <span className="opt-main">{r.code}</span>
-                  <span className="opt-fee">
-                    min {money(auctionMinBid(r.price))}
-                  </span>
-                </button>
+                <div key={rid} className="option sale">
+                  <div className="sale-head">
+                    <RoadSwatch road={r} />
+                    <span className="opt-main">
+                      {r.code} <small>{r.name}</small>
+                    </span>
+                  </div>
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() =>
+                        dispatch({
+                          type: "sellRailroad",
+                          player: id,
+                          railroad: rid,
+                        })
+                      }
+                    >
+                      Auction
+                    </button>
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() =>
+                        dispatch({
+                          type: "sellToBank",
+                          player: id,
+                          railroad: rid,
+                        })
+                      }
+                    >
+                      Bank {half}
+                    </button>
+                  </div>
+                </div>
               );
             })}
           </div>

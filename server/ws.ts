@@ -84,6 +84,8 @@ export function attachWebSocket(server: Server, opts: WsOptions): WsHandle {
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_MESSAGE_BYTES,
+    // Every update carries the whole game state, which compresses about 7x.
+    perMessageDeflate: true,
   });
   const conns = new Set<Conn>();
   let closed = false;
@@ -209,7 +211,8 @@ export function attachWebSocket(server: Server, opts: WsOptions): WsHandle {
       for (const c of conns) {
         if (c.ws.readyState === WebSocket.OPEN)
           c.ws.close(CLOSE_RESTARTING, "restarting");
-        else c.ws.terminate();
+        // A socket already closing may still be compressing its `bye`; ws times it out itself.
+        else if (c.ws.readyState === WebSocket.CONNECTING) c.ws.terminate();
       }
       wss.close();
     },

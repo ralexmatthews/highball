@@ -27,3 +27,8 @@ export const MILES_PER_DOT = 52;
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
+
+// Route planning: what a turn of travel is worth against fees, and how much more a rival's fee
+// weighs than the bank's (it also pays them). Tuned with bot-vs-bot games.
+export const ROUTE_TURN_VALUE = 5_000;
+export const ROUTE_RIVAL_FEE_WEIGHT = 1.5;

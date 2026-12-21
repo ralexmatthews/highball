@@ -14,7 +14,7 @@ import { useGame } from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
 import { PLAYER_HEX } from "./colors.ts";
 import { LAYER, toWorld } from "./coords.ts";
-import { rectGeo, tokenMotion } from "./shared.ts";
+import { frameDt, rectGeo, tokenMotion } from "./shared.ts";
 import { tokenGeometry } from "./tokenShapes.ts";
 
 const TOKEN_SCALE = 0.12;
@@ -79,9 +79,10 @@ function Token({
 
   useEffect(() => () => void tokenMotion.delete(player.id), [player.id]);
 
-  useFrame((_, dt) => {
+  useFrame(({ invalidate }, delta) => {
     const g = ref.current;
     if (!g || at === null) return;
+    const dt = frameDt(delta);
     const q = queue.current;
     if (!placed.current) {
       const [x, z] = nodeWorld(at);
@@ -139,6 +140,7 @@ function Token({
       z: g.position.z,
       moving: moving || q.length > 0,
     });
+    if (moving || q.length > 0) invalidate();
   });
 
   if (at === null || player.out) return null;
@@ -188,7 +190,8 @@ function Disc({
 function Beacon({ x, z, color }: { x: number; z: number; color: string }) {
   const group = useRef<Group>(null);
   const rings = useRef<(Mesh | null)[]>([]);
-  useFrame(({ camera }) => {
+  useFrame(({ camera, invalidate }) => {
+    invalidate();
     const g = group.current;
     if (!g) return;
     g.scale.setScalar(camera.position.distanceTo(g.position) / 4);

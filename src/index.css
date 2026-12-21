@@ -664,6 +664,21 @@ tr.clickable:hover {
 .option:disabled {
   opacity: 0.4;
 }
+/* A railroad up for sale in a debt: its name, then auction or bank. */
+.option.sale {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.sale-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.option.sale .btn {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
 .option:not(:disabled):active {
   background: #fff0c8;
 }
@@ -709,6 +724,12 @@ tr.clickable:hover {
 }
 .row .btn {
   flex: 1;
+}
+/* Auto-route and Suggested route share the narrow move list on one line each. */
+.nav-pop .row .btn {
+  flex: 1 1 auto;
+  padding-inline: 10px;
+  white-space: nowrap;
 }
 .stepper {
   display: flex;
@@ -808,20 +829,20 @@ tr.clickable:hover {
 .nav-roll:not(:disabled):active {
   transform: translateY(1px);
 }
+/* A pill with a chevron, like the trip chip, so it reads as something that opens. */
 .nav-moves {
   position: relative;
   flex: none;
-  width: 64px;
-  height: 64px;
-  display: flex;
-  flex-direction: column;
+  height: 48px;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
+  gap: 6px;
+  padding: 0 14px 0 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 24px;
   background: var(--card-bg);
   line-height: 1;
+  white-space: nowrap;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 .nav-moves.on {
@@ -829,7 +850,7 @@ tr.clickable:hover {
   background: #fff0c8;
 }
 .nav-count {
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -849,6 +870,7 @@ tr.clickable:hover {
   border: 2px solid #fff;
   border-radius: 50%;
   background: #c0261c;
+  transform: translate(25%, -25%);
 }
 .nav-pop {
   width: var(--panel-w);

@@ -18,3 +18,11 @@ export const tokenMotion = new Map<
 
 // The HUD element holding the move arrows; the scene moves it over the train each frame.
 export const stepAnchor: { el: HTMLElement | null } = { el: null };
+
+// The board renders on demand, so after an idle stretch the first frame's delta is the whole gap.
+// Motion steps by at most this.
+const MAX_FRAME_DT = 1 / 20;
+
+export function frameDt(dt: number): number {
+  return Math.min(dt, MAX_FRAME_DT);
+}

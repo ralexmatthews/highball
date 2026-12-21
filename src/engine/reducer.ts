@@ -13,6 +13,7 @@ import {
   activePlayers,
   atHome,
   auctionMinBid,
+  bankSalePrice,
   canBuyAnything,
   canBuyRailroad,
   canBuyTrain,
@@ -343,7 +344,7 @@ function startAuction(
   log(s, "sell", `${seller.name} put the ${r.name} up for auction`, seller.id);
   if (bidders.length === 0) {
     bankBuys(s, seller, railroad);
-    afterAuction(s, owed, resume);
+    afterSale(s, owed, resume);
     return;
   }
   s.phase = {
@@ -363,7 +364,7 @@ function startAuction(
 
 function bankBuys(s: GameState, seller: Player, railroad: string) {
   const r = getRailroad(railroad);
-  const amount = auctionMinBid(r.price);
+  const amount = bankSalePrice(railroad);
   seller.cash += amount;
   s.owners[railroad] = null;
   log(
@@ -375,7 +376,7 @@ function bankBuys(s: GameState, seller: Player, railroad: string) {
   );
 }
 
-function afterAuction(s: GameState, owed: Debt[], resume: Resume) {
+function afterSale(s: GameState, owed: Debt[], resume: Resume) {
   if (resolveDebt(s, owed, resume)) resumeAfterDebt(s, resume);
 }
 
@@ -668,6 +669,15 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
     startAuction(s, p, a.railroad, s.phase.owed, s.phase.resume);
   },
 
+  sellToBank(s, p, a) {
+    if (s.phase.kind !== "debt")
+      fail("You can only sell when you owe more than you have");
+    if (s.owners[a.railroad] !== p.id) fail("You do not own that railroad");
+    const { owed, resume } = s.phase;
+    bankBuys(s, p, a.railroad);
+    afterSale(s, owed, resume);
+  },
+
   bid(s, p, a) {
     const ph = s.phase;
     if (ph.kind !== "auction") fail("No auction running");
@@ -710,7 +720,7 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
       );
     }
     const { owed, resume } = ph;
-    afterAuction(s, owed, resume);
+    afterSale(s, owed, resume);
   },
 };
 

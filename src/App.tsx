@@ -1,15 +1,36 @@
-import { useEffect, useState } from "react";
-import { Board } from "./render/Board.tsx";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useGame } from "./store/gameStore.ts";
 import { initNet, useNet } from "./store/netStore.ts";
 import { ConnectionBanner, NetErrorToast } from "./ui/ConnectionBanner.tsx";
 import { useWakeLock } from "./ui/hooks.ts";
-import { Hud } from "./ui/Hud.tsx";
 import { Join } from "./ui/Join.tsx";
 import { Lobby, SeatLobby, TvWaiting } from "./ui/Lobby.tsx";
 import { Menu } from "./ui/Menu.tsx";
 import { ConnectingScreen, IncompatibleScreen } from "./ui/NetScreens.tsx";
-import { TvHud } from "./ui/TvHud.tsx";
+
+const loadGameView = () => import("./GameView.tsx");
+const LazyGameView = lazy(() =>
+  loadGameView().then((m) => ({ default: m.GameView })),
+);
+
+function GameView({ tv = false }: { tv?: boolean }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="menu">
+          <div className="menu-card notice-card">
+            <p className="notice-main">
+              <span className="spinner dark" aria-hidden="true" />
+              Setting out the board…
+            </p>
+          </div>
+        </div>
+      }
+    >
+      <LazyGameView tv={tv} />
+    </Suspense>
+  );
+}
 
 function usePortrait(): boolean {
   const query = "(orientation: portrait) and (max-width: 820px)";
@@ -45,14 +66,7 @@ function RotateOverlay() {
 
 function LocalScreen() {
   const screen = useGame((s) => s.screen);
-  return screen === "game" ? (
-    <>
-      <Board />
-      <Hud />
-    </>
-  ) : (
-    <Menu />
-  );
+  return screen === "game" ? <GameView /> : <Menu />;
 }
 
 // A phone playing one seat.
@@ -72,12 +86,7 @@ function SeatScreen({ code }: { code: string }) {
   if (room.status === "incompatible") return <IncompatibleScreen />;
   if (!room.you) return <Join />;
   if (room.status === "lobby") return <SeatLobby room={room} />;
-  return (
-    <>
-      <Board />
-      <Hud />
-    </>
-  );
+  return <GameView />;
 }
 
 // The host device or a spectator: lobby, then the board on its own.
@@ -89,18 +98,18 @@ function TvScreen({ code }: { code: string }) {
   if (room.status === "incompatible") return <IncompatibleScreen />;
   if (room.status === "lobby")
     return role === "host" ? <Lobby room={room} /> : <TvWaiting room={room} />;
-  return (
-    <>
-      <Board />
-      <TvHud />
-    </>
-  );
+  return <GameView tv />;
 }
 
 export function App() {
   const route = useNet((s) => s.route);
   const portrait = usePortrait();
   useEffect(() => initNet(), []);
+  // Fetch the board while the player is still on the menu, so starting a game doesn't wait.
+  useEffect(() => {
+    const t = setTimeout(() => void loadGameView(), 1500);
+    return () => clearTimeout(t);
+  }, []);
   const tv = route.kind === "tv";
   return (
     <div className={`app ${tv ? "tv" : ""}`}>

@@ -179,6 +179,8 @@ export type Action =
   | { type: "buyTrain"; player: PlayerId; train: "express" | "superchief" }
   | { type: "skipPurchase"; player: PlayerId }
   | { type: "sellRailroad"; player: PlayerId; railroad: string }
+  // Debt only: straight back to the bank at half price, instead of an auction.
+  | { type: "sellToBank"; player: PlayerId; railroad: string }
   | { type: "bid"; player: PlayerId; amount: number }
   | { type: "passBid"; player: PlayerId };
 

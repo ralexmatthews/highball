@@ -58,6 +58,7 @@ export function BoardSurface() {
   // The TV is look-only: no picking railroads off the board.
   const tv = useNet((s) => s.route.kind === "tv");
   const [texture, setTexture] = useState<CanvasTexture | null>(null);
+  const invalidate = useThree((s) => s.invalidate);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,11 +75,13 @@ export function BoardSurface() {
       tex.colorSpace = SRGBColorSpace;
       tex.anisotropy = gl.capabilities.getMaxAnisotropy();
       setTexture(tex);
+      // The board renders on demand; show the new map as soon as it's drawn.
+      invalidate();
     });
     return () => {
       cancelled = true;
     };
-  }, [gl, mapStyle]);
+  }, [gl, mapStyle, invalidate]);
   // Keeps the old board showing until the new one is ready, then frees it.
   useEffect(() => () => texture?.dispose(), [texture]);
 

@@ -9,11 +9,14 @@ import { citiesInRegion, getCity, type City } from "../data/cities.ts";
 import { REGION_IDS, type RegionId } from "../data/regions.ts";
 import { CITY_TABLES, tableProbability } from "../data/tables.ts";
 import {
+  activePlayers,
   bankRailroads,
+  bankSalePrice,
   canBuyRailroad,
   canBuyTrain,
   canDeclare,
   cityOfPlayer,
+  connectsToOwned,
   EXPRESS_PRICE,
   getPlayer,
   legalSteps,
@@ -28,6 +31,7 @@ import {
   type Player,
   type PlayerId,
 } from "../engine/index.ts";
+import { catchStep, safeHomeStep } from "./rover.ts";
 
 function reserve(state: GameState): number {
   return state.allSoldOnce ? 22_000 : 12_000;
@@ -99,6 +103,9 @@ function purchase(state: GameState, p: Player): Action {
 
 function moveStep(state: GameState, p: Player): Action {
   const legal = legalSteps(state);
+  const rover = catchStep(state, p) ?? safeHomeStep(state, p);
+  if (rover !== null && legal.includes(rover))
+    return { type: "step", player: p.id, edge: rover };
   const target = targetNode(p);
   if (target !== null) {
     const first = planRoute(state, p.id, target)[0];
@@ -128,7 +135,19 @@ function sellChoice(state: GameState, p: Player): Action {
   );
   const r = owned[0];
   if (!r) throw new Error("Bot has nothing to sell");
-  return { type: "sellRailroad", player: p.id, railroad: r };
+  // An auction never pays less than the bank, but a rival who can afford it and whose lines it
+  // joins would get a bargain. Then the bank's half price is the safer sale.
+  const helpsRival = activePlayers(state).some(
+    (q) =>
+      q.id !== p.id &&
+      q.cash >= bankSalePrice(r) &&
+      connectsToOwned(state, q.id, r),
+  );
+  return {
+    type: helpsRival ? "sellToBank" : "sellRailroad",
+    player: p.id,
+    railroad: r,
+  };
 }
 
 function auctionChoice(state: GameState, p: Player): Action {

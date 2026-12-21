@@ -54,7 +54,7 @@ human input / bot policy ──► Action ──► engine.apply(state, action) 
 ```
 
 - **The engine is a pure reducer.** `apply(state, action)` returns a new state or a typed error. All randomness comes from a seeded RNG stored in `GameState`, so any game can be replayed from its seed and action log. That makes it testable, savable (one JSON blob in `localStorage`), and debuggable ("replay game 1234 to turn 57").
-- **Humans and bots use the same Action API.** The engine exposes `legalActions(state)` and route helpers, and bots pick from those. Bots never touch state directly, so they can't cheat by accident.
+- **Humans and bots use the same Action API.** The engine exposes query helpers (`legalSteps`, the `can*` checks, `planRoute`), and bots pick from those. Bots never touch state directly, so they can't cheat by accident.
 - **The renderer only reads.** three.js objects come from store state and never hold game truth. Movement animations play a path the engine already resolved.
 
 ### Multiplayer
@@ -88,7 +88,7 @@ Jackbox-style couch play. The host device (an iPad or laptop, AirPlay-mirrored t
 
 ## Game rules
 
-All numbers live in `src/engine/constants.ts`. The full rules spec and implementation plan are in [docs/PLAN.md](docs/PLAN.md).
+All numbers live in `src/engine/constants.ts`.
 
 - **Players:** you + 1–5 bots. Each starts with $20,000 and a Freight train. Roll for a home region, then roll for a home city in it, just like a destination (rerolling if it is already taken).
 - **Destinations:** at the start of each trip, roll for a region (colored die odd/even + two white dice), then for a city in that region. Rolling your current region lets you pick any region. The trip pays a generated payoff based on network distance.
@@ -96,12 +96,10 @@ All numbers live in `src/engine/constants.ts`. The full rules spec and implement
 - **User fees (per trip, house rule):** each payee is charged once per trip, however many turns it takes: $1,000 to the bank if you used any bank lines; $5,000 to each player whose lines you used ($10,000 once every railroad has been sold). Fees run up over the trip and are paid on arrival, after the payoff. Trains established on a line keep the old rate while they stay on it.
 - **Buying:** right after a payoff you may buy one item: a bank railroad, an Express ($4,000) or a Super Chief ($40,000). The step is skipped when you can afford nothing.
 - **Secret cash:** other players' cash stays hidden until it reaches three quarters of the declare amount ($150,000 of $200,000).
-- **Debt:** if you can't pay, auction railroads to the other players (minimum half price; the bank buys unsold ones at half). Out of railroads and cash means you're out.
+- **Debt:** if you can't pay, sell railroads: either sell one straight back to the bank for half price, or auction it to the other players (minimum half price; the bank buys unsold ones at half). Out of railroads and cash means you're out.
 - **Winning:** with the declare amount (default $200,000) at the start of a trip, declare for home. Reach home still holding that much after fees to win: the first to do so wins, however much the others hold. The first rival whose train lands on or passes through yours collects $50,000 and sends you to your alternate destination.
 
 ## Roadmap
-
-Milestone checklist with details: [docs/PLAN.md](docs/PLAN.md#milestones-one-or-two-per-iteration).
 
 0. **Foundation:** tooling, app shell, seeded RNG. _(done)_
 1. **Map data:** cities, regions, railroad waypoint routes, milepost generation, validation tests, generated destination and payout tables. _(done)_
@@ -118,10 +116,11 @@ Milestone checklist with details: [docs/PLAN.md](docs/PLAN.md#milestones-one-or-
 12. **Decluttered HUD (phone and desktop):** one turn pill in place of the player strip (tap for Players), a compact action card that shrinks to a one-line status on other players' turns, two round buttons (menu, back to my train) with Railroads/Players/Log tiles in the menu above grouped settings (Gameplay, Display, Railroad markings) that each explain what they do, with switches in place of On/Off buttons, and the same cards on the start screen (Your player, New game, Display), thumb-sized move arrows around the train that stay with it as you pan and zoom, Skip first and the full train and railroad list while shopping, your own zoom kept between turns, a half-second pause on each finished turn before the camera moves on, larger notifications that fade after a few seconds with one summary per bot turn, 44 pt touch targets. _(done; real-iPhone test pending)_
 13. **TV dashboard:** the couch TV follows the active train up close and keeps it above a bar of player tickets in turn order (trip and payout, home, cash once it's public, fees owed on arrival, railroads owned), draws bank railroads as plain gray lines under the owners' colors, marks every home with a diamond, points to the active player's destination when it's off screen (phones show the same pointer to your own destination on your turn), and can be panned and zoomed by hand, going back to the train after 5 seconds idle or at a "Follow train" button. _(done; real-TV test pending)_
 14. **Full screen on phones:** a web app manifest and app icons so Add to Home Screen opens the game with no browser bars; a dismissable tip on the main menu and Join screen (Add to Home Screen steps on iPhone, whose Safari can't go full screen, and a Full screen button elsewhere); a Full screen switch in the in-game menu where the browser supports it. _(done; real-iPhone and real-Android test pending)_
-15. **Card-free turns:** the action card only appears for decisions (declaring, picking a region, debt, auctions). Your trip is a top-right chip that opens to the payoff, fees due, and the map and fastest-route views. A bottom-right button rolls whatever is next, then shows the moves left and opens the move list, auto-route and fastest route. Your dice are 3D dice thrown in from the roll button (always landing on what the engine rolled), and home and destination rolls get a big "You are going to PLAINS" reveal that updates to the city, then fades. The TV shows every player's reveals, and its bots wait for each reveal before rolling again. _(done; real-phone test pending)_
+15. **Card-free turns:** the action card only appears for decisions (declaring, picking a region, debt, auctions). Your trip is a top-right chip that opens to the payoff, fees due, and the map and suggested-route views. A bottom-right button rolls whatever is next, then shows the moves left and opens the move list, auto-route and the suggested route. Your dice are 3D dice thrown in from the roll button (always landing on what the engine rolled), and home and destination rolls get a big "You are going to PLAINS" reveal that updates to the city, then fades. The TV shows every player's reveals, and its bots wait for each reveal before rolling again. _(done; real-phone test pending)_
 16. **Purchase mode:** buying is its own mode. The board pulls back to show the whole map above a bar of cards across the bottom, one per railroad for sale (cheapest first) plus the Express and Super Chief. Each card shows the railroad's initials, its full name and price, a green check if it touches a railroad you already own, and a grayed "$X short" if you can't afford it. Scrolling the bar picks the card in the middle and lights its line on the map; tapping a line on the map slides the bar to its card. Arrow keys step through the cards. _(done; real-phone test pending)_
 17. **Home tabs:** the start screen splits into Single player, Host (game settings and a Host game button), and Join (just the 4-letter game code); the join screen no longer shows a seat-code field before the game starts; on the TV, the host taps a player's ticket to show their seat code. _(done; real-phone test pending)_
-18. **Later:** TV screens for big moments (auctions, purchases, payouts), terrain relief shading, smarter bots, sound, undo for misclicks, a real-device touch pass, LAN-only mode without internet, rematch with the same seats.
+18. **Smarter routes, bots and loading:** the suggested route (which auto-route and the bots also follow) weighs the turns a trip takes against the fees it runs up, charging each owner's fee once per trip, counting dots that still arrive this turn as free, and weighting a rival's fee above the bank's since it also pays them; bots catch a declared rival they can reach and, while declared, avoid ending a turn where a rival can catch them; a railroad sold to pay a debt can go straight to the bank at half price instead of to auction; the 3D board loads after the menu and only redraws while something moves; multiplayer updates are compressed. _(done)_
+19. **Later:** TV screens for big moments (auctions, purchases, payouts), terrain relief shading, smarter bots, sound, undo for misclicks, a real-device touch pass, LAN-only mode without internet, rematch with the same seats.
 
 ## Originality
 

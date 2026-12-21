@@ -6,7 +6,7 @@ import { BOARD, cityPoint } from "../data/board.ts";
 import { currentPlayer, targetCity, type GameState } from "../engine/index.ts";
 import { isShopping, MAX_VIEW_ANGLE, useGame } from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
-import { tokenMotion } from "./shared.ts";
+import { frameDt, tokenMotion } from "./shared.ts";
 import {
   classifyTwoFinger,
   tiltAngle,
@@ -226,9 +226,10 @@ export function CameraRig() {
     if (zoomDrift.current > FREE_ZOOM) useGame.setState({ cameraFree: true });
   }, [getThree]);
 
-  useFrame(({ camera, clock }, dt) => {
+  useFrame(({ camera, clock, invalidate }, delta) => {
     const c = controls.current;
     if (!c) return;
+    const dt = frameDt(delta);
     const t = c.target;
     // Between our frames only the controls move the target, so this is the player's pan.
     const last = lastTarget.current;
@@ -335,6 +336,8 @@ export function CameraRig() {
       t.z = cz;
     }
     c.update();
+    // Keep rendering while easing, and while the TV waits to swing back to the train.
+    if (goal.current || (tv && useGame.getState().cameraFree)) invalidate();
     if (lastTarget.current) lastTarget.current.set(t.x, t.z);
     else lastTarget.current = new Vector2(t.x, t.z);
   });

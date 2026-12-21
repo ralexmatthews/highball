@@ -242,6 +242,11 @@ export function auctionMinBid(price: number): number {
   );
 }
 
+// What the bank pays for a railroad sold back to it, and the opening bid at auction.
+export function bankSalePrice(railroad: string): number {
+  return auctionMinBid(getRailroad(railroad).price);
+}
+
 export function nextMinBid(phase: Extract<Phase, { kind: "auction" }>): number {
   return phase.highBid === null
     ? phase.minBid
@@ -254,76 +259,6 @@ export function homesTaken(state: GameState): string[] {
 
 export function activePlayers(state: GameState): Player[] {
   return state.players.filter((p) => !p.out);
-}
-
-export interface RouteOptions {
-  // Extra cost (in dots) for a step that adds a fee, per $1,000 of fee.
-  feeWeight?: number;
-}
-
-// Cheapest path from the current player's dot to a target node. Cost is dots plus a fee penalty.
-// The once-per-turn rule is respected for the current turn's used edges.
-export function planRoute(
-  state: GameState,
-  playerId: PlayerId,
-  target: NodeId,
-  opts: RouteOptions = {},
-): EdgeId[] {
-  const p = getPlayer(state, playerId);
-  if (p.at === null) return [];
-  const feeWeight = opts.feeWeight ?? 0.6;
-  const used = new Set(state.turn.usedEdges);
-  const edgePenalty = new Map<string, number>();
-  const penaltyFor = (railroad: string): number => {
-    let v = edgePenalty.get(railroad);
-    if (v === undefined) {
-      const { payee, rate } = fullRate(state, playerId, railroad);
-      const owed = payee === null ? 0 : rate - (p.tripOwed[payee] ?? 0);
-      v = owed <= 0 ? 0 : (owed / 1000) * feeWeight * 0.25;
-      edgePenalty.set(railroad, v);
-    }
-    return v;
-  };
-  const n = BOARD.nodes.length;
-  const dist = new Float64Array(n).fill(Infinity);
-  const prev = new Int32Array(n).fill(-1);
-  const done = new Uint8Array(n);
-  dist[p.at] = 0;
-  // Small graph: O(n^2) Dijkstra is fine.
-  for (;;) {
-    let u = -1;
-    let best = Infinity;
-    for (let i = 0; i < n; i++) {
-      const d = dist[i] as number;
-      if (!done[i] && d < best) {
-        best = d;
-        u = i;
-      }
-    }
-    if (u === -1 || u === target) break;
-    done[u] = 1;
-    for (const eid of BOARD.nodeEdges[u] ?? []) {
-      if (used.has(eid)) continue;
-      const e = getEdge(eid);
-      const v = otherEnd(e, u);
-      const step = BOARD.nodes[v]?.crossing ? 0 : 1;
-      const cost = best + step + penaltyFor(e.railroad);
-      if (cost < (dist[v] as number)) {
-        dist[v] = cost;
-        prev[v] = eid;
-      }
-    }
-  }
-  if (!Number.isFinite(dist[target] as number)) return [];
-  const path: EdgeId[] = [];
-  let cur = target;
-  while (cur !== p.at) {
-    const eid = prev[cur] as number;
-    if (eid < 0) return [];
-    path.push(eid);
-    cur = otherEnd(getEdge(eid), cur);
-  }
-  return path.reverse();
 }
 
 export function targetNode(p: Player): NodeId | null {

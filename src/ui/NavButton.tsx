@@ -12,7 +12,7 @@ import {
 import { useGame } from "../store/gameStore.ts";
 import { money } from "./format.ts";
 import { useBusy } from "./hooks.ts";
-import { DiceIcon } from "./icons.tsx";
+import { ChevronIcon, DiceIcon } from "./icons.tsx";
 import { RoadSwatch } from "./RoadSwatch.tsx";
 import { rollButton } from "./rollStage.ts";
 
@@ -25,11 +25,11 @@ export function RouteToggle({ short = false }: { short?: boolean }) {
     <button type="button" className="btn small" onClick={toggleRoute}>
       {short
         ? showRoute
-          ? "Hide fastest"
-          : "Fastest route"
+          ? "Hide suggested"
+          : "Suggested route"
         : showRoute
-          ? "Hide fastest route"
-          : "Show fastest route"}
+          ? "Hide suggested route"
+          : "Show suggested route"}
     </button>
   );
 }
@@ -172,6 +172,8 @@ function NavFor({ game, p }: { game: GameState; p: Player }) {
       >
         <span className="nav-count">{left}</span>
         <span className="nav-unit">{left === 1 ? "move" : "moves"}</span>
+        {/* The list opens upward, so the chevron points up while closed. */}
+        <ChevronIcon open={!open} />
         {bonus && <span className="nav-bonus" />}
       </button>
     </div>

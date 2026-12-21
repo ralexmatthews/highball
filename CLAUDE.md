@@ -12,7 +12,7 @@ Single-player (human vs bots) dice-driven railroad board game. Vite + React 19 +
 ## Architecture rules
 
 - `src/engine/` is pure TypeScript: no React, three.js, DOM, `Date.now()`, or `Math.random()`. All randomness goes through `engine/rng.ts`, with RNG state stored in `GameState`. Same seed + same actions = same game.
-- Engine API shape: `apply(state, action) => { state } | { error }`, `legalActions(state)`, plus query helpers (routes, fees, payouts). Never mutate the input state.
+- Engine API shape: `apply(state, action) => { state } | { error }`, plus query helpers: `legalSteps(state)`, the `can*` checks (`canBuyRailroad`, `canDeclare`, ...), routes (`planRoute`), fees and payouts. Never mutate the input state.
 - `GameState` must be plain JSON-serializable data (no classes, Maps, or functions) so saves and replays work.
 - Actions are a discriminated union on `type`. Add a new action by extending the union and handling it in the reducer, with tests.
 - Bots in `src/bots/` only produce Actions through the public engine API. They read state but never write it.
@@ -35,7 +35,7 @@ This game is meant to be a 1-to-1 faithful implementation of the Rail Baron/Boxc
 
 ## Style
 
-- Formatting is owned by Prettier (single quotes, no semicolons, width 100). Don't hand-format.
+- Formatting is owned by Prettier with its default settings (double quotes, semicolons, width 80). Don't hand-format.
 - Named exports. Import with explicit `.ts`/`.tsx` extensions.
 - Strict TS with `noUncheckedIndexedAccess`: handle `undefined` from indexing instead of reaching for `!`, except in tests.
 - Comments are brief and only where they add something.

@@ -194,7 +194,8 @@ function StepChoices({ game, player }: { game: GameState; player: string }) {
     }
   });
 
-  useFrame(() => {
+  useFrame(({ invalidate }) => {
+    invalidate();
     const t = 0.5 + Math.sin(performance.now() / 180) * 0.5;
     for (const child of bands.current?.children ?? []) {
       const m = child instanceof Mesh ? child.material : null;

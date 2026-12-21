@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { BOARD, getEdge, nodeOfCity } from "../data/board.ts";
-import { forcedStep, legalSteps, planRoute } from "./queries.ts";
+import { forcedStep, legalSteps } from "./queries.ts";
+import { planRoute } from "./route.ts";
 import { legEdges, midGame, must, rngFor, walk } from "./testUtils.ts";
 import type { GameState } from "./types.ts";
 
@@ -70,7 +71,7 @@ describe("hand-drawn track in play", () => {
 
   it("plans routes that treat crossings as free", () => {
     const s = midGame(["Chicago", "Boston"], { destination: "Memphis" });
-    const plan = planRoute(s, P0, nodeOfCity("Memphis"), { feeWeight: 0 });
+    const plan = planRoute(s, P0, nodeOfCity("Memphis"), { ignoreFees: true });
     expect(plan).toEqual(icToMemphis());
   });
 });

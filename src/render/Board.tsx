@@ -7,6 +7,7 @@ import { Labels } from "./Labels.tsx";
 import { Pieces } from "./Pieces.tsx";
 import { Tracks } from "./Tracks.tsx";
 import { DestProjector } from "./DestProjector.tsx";
+import { FrameWake } from "./FrameWake.tsx";
 import { useMapStyle } from "../store/mapStyle.ts";
 import { DEEP, WATER } from "./baseMap.ts";
 
@@ -26,6 +27,7 @@ export function Board() {
     <Canvas
       shadows
       dpr={[1, 2]}
+      frameloop="demand"
       camera={{ position: [0.3, 7.2, 4.4], fov: 38, near: 0.5, far: 60 }}
       style={{ touchAction: "none" }}
       onCreated={(st) => {
@@ -56,6 +58,7 @@ export function Board() {
       <Pieces />
       <CameraRig />
       <DestProjector />
+      <FrameWake />
     </Canvas>
   );
 }
