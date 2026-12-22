@@ -40,40 +40,41 @@ export function RollStage({ everyone = false }: { everyone?: boolean }) {
   }, [relevant, pending, done, seq, hold]);
 
   const shown = game && roll && relevant && done !== seq ? roll : null;
-  // Thrown from the roll button on a phone; up from the player bar on the TV.
-  const layer = (
-    <DiceLayer
-      roll={shown}
-      slot={slot}
-      from={everyone ? [-0.5, -1] : [1, -0.8]}
-    />
-  );
-  if (!shown) return layer;
   // A city roll always comes straight after its region roll, whose reveal is still up.
-  const follows = shown.city !== undefined;
-  const values = rolled(shown);
+  const follows = shown?.city !== undefined;
+  const values = shown ? rolled(shown) : [];
+  // DiceLayer must keep its place in the tree: remounting it builds a new WebGL context.
   return (
     <>
-      <div
-        className={`roll-stage${reveal ? " has-reveal" : ""}`}
-        aria-live="polite"
-      >
+      {shown && (
         <div
-          ref={setSlot}
-          className="dice-slot"
-          role="img"
-          aria-label={`Rolled ${values.join(", ")}`}
-          style={{ width: `calc(${values.length * 1.25 - 0.25} * var(--die))` }}
-        />
-        {reveal && (
-          <div key={seq} className={`reveal${follows ? " follows" : ""}`}>
-            <div className="reveal-lead">{reveal.lead}</div>
-            <div className="reveal-title">{reveal.title}</div>
-            {reveal.sub && <div className="reveal-sub">{reveal.sub}</div>}
-          </div>
-        )}
-      </div>
-      {layer}
+          className={`roll-stage${reveal ? " has-reveal" : ""}${reveal?.pick ? " pick" : ""}`}
+          aria-live="polite"
+        >
+          <div
+            ref={setSlot}
+            className="dice-slot"
+            role="img"
+            aria-label={`Rolled ${values.join(", ")}`}
+            style={{
+              width: `calc(${values.length * 1.25 - 0.25} * var(--die))`,
+            }}
+          />
+          {reveal && (
+            <div key={seq} className={`reveal${follows ? " follows" : ""}`}>
+              <div className="reveal-lead">{reveal.lead}</div>
+              <div className="reveal-title">{reveal.title}</div>
+              {reveal.sub && <div className="reveal-sub">{reveal.sub}</div>}
+            </div>
+          )}
+        </div>
+      )}
+      {/* Thrown from the roll button on a phone; up from the player bar on the TV. */}
+      <DiceLayer
+        roll={shown}
+        slot={slot}
+        from={everyone ? [-0.5, -1] : [1, -0.8]}
+      />
     </>
   );
 }

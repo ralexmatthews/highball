@@ -153,6 +153,9 @@ function Throw({
     camera.updateProjectionMatrix();
   }, [get, setup]);
 
+  // The canvas outlives the throw, so wipe these dice before the next one shows it again.
+  useLayoutEffect(() => () => gl.clear(), [gl]);
+
   const place = (t: number) =>
     setup.plans.forEach((plan: ThrowPlan, i) => {
       const pose = poseAt(plan, t);

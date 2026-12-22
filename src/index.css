@@ -576,7 +576,7 @@ tr.clickable:hover {
 }
 .panel.status {
   width: auto;
-  max-width: var(--panel-w);
+  max-width: min(360px, 100%);
   padding: 0;
   gap: 0;
   border-radius: 22px;
@@ -595,9 +595,7 @@ tr.clickable:hover {
 .status-text {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .status-body {
   display: flex;
@@ -644,10 +642,6 @@ tr.clickable:hover {
   display: flex;
   flex-direction: column;
   gap: 5px;
-}
-.options.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
 }
 .option {
   display: flex;
@@ -1056,6 +1050,15 @@ tr.clickable:hover {
     transparent 62%
   );
 }
+/* Beside the region picker, and still there after the pick so the dice don't move. */
+.hud:not(.tv-hud) > .roll-stage.pick {
+  left: var(--safe-l);
+  right: calc(var(--panel-w) + var(--hud-gap) + var(--safe-r));
+  --die: 60px;
+}
+.hud:not(.tv-hud) > .roll-stage.pick .reveal-title {
+  font-size: clamp(28px, 5.2vw, 64px);
+}
 /* Where the 3D dice come to rest; the dice layer measures it. */
 .dice-slot {
   flex: none;
@@ -1207,11 +1210,28 @@ tr.clickable:hover {
 }
 
 /* ---------- toasts ---------- */
-.toasts {
+/* Under the turn pill: what another player is doing, then recent events. */
+.notices {
   position: absolute;
-  top: calc(max(var(--hud-gap), var(--safe-t)) + 56px);
+  top: calc(max(var(--hud-gap), var(--safe-t)) + 52px);
   left: max(var(--hud-gap), var(--safe-l));
-  right: calc(var(--panel-w) + 2 * var(--hud-gap) + var(--safe-r));
+  right: max(var(--hud-gap), var(--safe-r));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.hud > .notices {
+  pointer-events: none;
+}
+.notices > .panel {
+  pointer-events: auto;
+}
+/* Toasts stop short of the right-hand column, where the action card opens. */
+.notices > .toasts {
+  max-width: calc(100% - var(--panel-w) - var(--hud-gap));
+}
+.toasts {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -2057,9 +2077,6 @@ form.join-code {
 }
 .tv-top > * {
   pointer-events: auto;
-}
-.tv-hud .toasts {
-  position: static;
 }
 .tv-hud .toast {
   font-size: 0.95em;

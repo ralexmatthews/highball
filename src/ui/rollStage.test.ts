@@ -52,6 +52,7 @@ describe("revealOf", () => {
       lead: "You are going to",
       title: "Plains",
       sub: null,
+      pick: false,
     });
     expect(
       revealOf(
@@ -63,6 +64,37 @@ describe("revealOf", () => {
       lead: "You are going to",
       title: "Chicago",
       sub: "North Central",
+      pick: false,
+    });
+  });
+
+  it("follows the region picked after rolling your own", () => {
+    const own = roll({ region: "North Central" });
+    const choosing = inPhase(g, {
+      kind: "chooseRegion",
+      rolled: "North Central",
+    });
+    expect(revealOf(choosing, own, "p0")).toEqual({
+      lead: "You rolled",
+      title: "North Central",
+      sub: "Your own region: pick any",
+      pick: true,
+    });
+    const picked = inPhase(g, { kind: "destCity", region: "North East" });
+    expect(revealOf(picked, own, "p0")).toEqual({
+      lead: "You are going to",
+      title: "North East",
+      sub: "Your pick",
+      pick: true,
+    });
+    const name = g.players[0]!.name;
+    expect(revealOf(choosing, own, "p1")).toMatchObject({
+      lead: `${name} rolled`,
+      sub: "Their own region: picking…",
+    });
+    expect(revealOf(picked, own, "p1")).toMatchObject({
+      lead: `${name} is going to`,
+      title: "North East",
     });
   });
 

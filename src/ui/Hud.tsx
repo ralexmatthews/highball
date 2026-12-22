@@ -14,7 +14,7 @@ import {
 } from "../engine/index.ts";
 import { PLAYER_HEX } from "../render/colors.ts";
 import { isShopping, useGame } from "../store/gameStore.ts";
-import { ActionPanel } from "./ActionPanel.tsx";
+import { ActionPanel, TurnStatus } from "./ActionPanel.tsx";
 import { money, railroadCount, shortMoney } from "./format.ts";
 import { TokenIcon } from "./TokenIcon.tsx";
 import { RoadSwatch } from "./RoadSwatch.tsx";
@@ -609,7 +609,10 @@ export function Hud() {
       {online && <StandInBanner />}
       <PurchaseBar />
       {roadCard && <RailroadCard game={game} id={selectedRailroad} />}
-      <Toasts />
+      <div className="notices">
+        <TurnStatus />
+        <Toasts />
+      </div>
       <ErrorToast />
       {sheet === "railroads" && <RailroadsSheet game={game} />}
       {sheet === "players" && <PlayersSheet game={game} />}

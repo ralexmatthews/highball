@@ -168,7 +168,7 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
             You rolled your own region ({REGIONS[ph.rolled].name}). Pick any
             region:
           </div>
-          <div className="options grid">
+          <div className="options">
             {REGION_IDS.map((r) => (
               <button
                 key={r}
@@ -266,16 +266,24 @@ export function ActionPanel() {
   if (!game) return null;
   const who = actor(game);
   const acting = who ? getPlayer(game, who) : null;
-  if (!acting) return null;
-  if (acting.id !== localPlayerId)
-    return <StatusCard key={game.current} game={game} acting={acting} />;
-  if (!needsCard(game, acting)) return null;
+  if (!acting || acting.id !== localPlayerId || !needsCard(game, acting))
+    return null;
   return (
     <aside className="panel" data-pointer-avoid>
       <fieldset className="controls" disabled={busy}>
         <HumanControls game={game} p={acting} />
       </fieldset>
     </aside>
+  );
+}
+
+export function TurnStatus() {
+  const game = useGame((s) => s.game);
+  const localPlayerId = useGame((s) => s.localPlayerId);
+  const who = game && actor(game);
+  if (!who || who === localPlayerId) return null;
+  return (
+    <StatusCard key={game.current} game={game} acting={getPlayer(game, who)} />
   );
 }
 

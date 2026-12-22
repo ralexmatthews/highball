@@ -3,6 +3,7 @@ import { REGIONS } from "../data/regions.ts";
 import {
   currentPlayer,
   getPlayer,
+  regionOfPlayer,
   type Action,
   type GameState,
   type Player,
@@ -69,6 +70,8 @@ export interface Reveal {
   lead: string;
   title: string;
   sub: string | null;
+  // Rolled the region they're in, so they pick where to go; the picker is up beside this.
+  pick: boolean;
 }
 
 // The big "You are going to PLAINS" text for a home or destination roll.
@@ -79,7 +82,8 @@ export function revealOf(
 ): Reveal | null {
   if (!roll.region) return null;
   const mine = roll.player === viewer;
-  const name = getPlayer(game, roll.player).name;
+  const p = getPlayer(game, roll.player);
+  const name = p.name;
   const region = REGIONS[roll.region].name;
   const home = roll.kind === "homeRegion" || roll.kind === "homeCity";
   const lead = home
@@ -90,12 +94,23 @@ export function revealOf(
       ? "You are going to"
       : `${name} is going to`;
   if (!roll.city) {
-    const own = !home && game.phase.kind === "chooseRegion";
-    return {
-      lead,
-      title: region,
-      sub: own ? "Your own region: pick any" : null,
-    };
+    const pick = !home && roll.region === regionOfPlayer(p);
+    if (pick && game.phase.kind === "chooseRegion")
+      return {
+        lead: mine ? "You rolled" : `${name} rolled`,
+        title: region,
+        sub: mine ? "Your own region: pick any" : "Their own region: picking…",
+        pick,
+      };
+    // The region they picked can differ from the one rolled.
+    if (pick && game.phase.kind === "destCity")
+      return {
+        lead,
+        title: REGIONS[game.phase.region].name,
+        sub: mine ? "Your pick" : `${name}’s pick`,
+        pick,
+      };
+    return { lead, title: region, sub: null, pick };
   }
   const city = getCity(roll.city).name;
   if (roll.void)
@@ -105,8 +120,9 @@ export function revealOf(
       sub: home
         ? "Already someone’s home. Roll again."
         : "Already there. Turn lost.",
+      pick: false,
     };
-  return { lead, title: city, sub: region };
+  return { lead, title: city, sub: region, pick: false };
 }
 
 // A region roll stays up until the city roll that follows it.
