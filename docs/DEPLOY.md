@@ -18,7 +18,11 @@ pnpm dev:mp            # server on :8787 + Vite on :5180, output prefixed [serve
 
 ## Offline mode
 
-A service worker stores the game for offline play. Browsers only allow one over HTTPS or on localhost, so a phone on `http://<LAN-IP>` doesn't get it. It is only registered in production builds. To test it:
+A service worker stores the game for offline play. Browsers only allow one over HTTPS or on localhost, so a phone on `http://<LAN-IP>` doesn't get it. It is only registered in production builds.
+
+On iPhone the home screen app has its own storage, separate from Safari. Open it from its icon once while online before relying on it offline.
+
+To test it:
 
 1. `pnpm build`, then `pnpm start`.
 2. Open `http://localhost:8787`.

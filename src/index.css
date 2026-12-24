@@ -1674,12 +1674,20 @@ fieldset.controls:disabled {
 
 .rejoin {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  column-gap: 6px;
   margin-bottom: 10px;
 }
 .rejoin .btn.gold {
   flex: 1;
   font-size: 16px;
+}
+.rejoin .hint {
+  flex-basis: 100%;
+  margin: 6px 0 0;
+}
+.rejoin .hint:empty {
+  margin: 0;
 }
 .code-input {
   width: 5.2em;

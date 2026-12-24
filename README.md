@@ -44,6 +44,7 @@ src/
   render/   three.js scene (R3F): board, track, cities, trains, camera, picking.
   ui/       React HTML overlay: player panels, dice, buy dialogs, game log, menus, lobby, TV view.
   net/      Multiplayer wire protocol (shared with the server), validation, socket client, session.
+  pwa/      Service worker for offline play: caching rules, worker events, registration.
 server/     Node multiplayer server: rooms, bot scheduler, WebSocket, HTTP, Postgres store.
 ```
 

@@ -43,6 +43,10 @@ function Rejoin() {
       >
         ✕
       </button>
+      {/* Always rendered, so screen readers hear the text appear. */}
+      <p className="hint" role="status">
+        {!online && "You're offline. Rejoining a game needs a connection."}
+      </p>
     </div>
   );
 }
@@ -113,7 +117,7 @@ function HostPanel({
         <BotSpeedRow />
         <MapStyleRow />
       </SettingsGroup>
-      <p className="hint">
+      <p className="hint" role="status">
         {online
           ? "Open this on the TV. Everyone else scans its code to join from their phone."
           : "You're offline. Hosting a game needs a connection."}
@@ -162,7 +166,7 @@ function JoinPanel() {
           }
         />
       </label>
-      <p className="hint">
+      <p className="hint" role="status">
         {online
           ? "The 4-letter code on the TV."
           : "You're offline. Joining a game needs a connection."}
