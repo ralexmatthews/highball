@@ -82,7 +82,10 @@ export function createApp(deps: AppDeps): Hono {
       if (c.req.method !== "GET" || c.res.status !== 200) return;
       if (c.req.path.startsWith("/assets/"))
         c.header("Cache-Control", "public, max-age=31536000, immutable");
-      else if (c.res.headers.get("Content-Type")?.startsWith("text/html"))
+      else if (
+        c.req.path === "/sw.js" ||
+        c.res.headers.get("Content-Type")?.startsWith("text/html")
+      )
         c.header("Cache-Control", "no-cache");
     });
     app.use("*", serveStatic({ root: dist }));

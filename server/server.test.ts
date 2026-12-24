@@ -102,6 +102,7 @@ describe("HTTP", () => {
       await mkdir(join(dist, "assets"));
       await writeFile(join(dist, "index.html"), "<!doctype html><p>app</p>");
       await writeFile(join(dist, "assets", "app-123.js"), "console.log(1)");
+      await writeFile(join(dist, "sw.js"), "console.log(2)");
       const srv = await boot({ distDir: dist });
       const page = await fetch(`${srv.url}/r/ABCD`);
       expect(page.status).toBe(200);
@@ -111,6 +112,9 @@ describe("HTTP", () => {
       expect(root.headers.get("cache-control")).toBe("no-cache");
       const asset = await fetch(`${srv.url}/assets/app-123.js`);
       expect(asset.headers.get("cache-control")).toContain("immutable");
+      const worker = await fetch(`${srv.url}/sw.js`);
+      expect(worker.status).toBe(200);
+      expect(worker.headers.get("cache-control")).toBe("no-cache");
       expect((await fetch(`${srv.url}/missing.js`)).status).toBe(404);
       expect((await fetch(`${srv.url}/api/nope`)).status).toBe(404);
     } finally {
