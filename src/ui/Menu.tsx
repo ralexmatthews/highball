@@ -7,9 +7,11 @@ import {
 } from "../engine/index.ts";
 import { PLAYER_HEX, PLAYER_LABEL } from "../render/colors.ts";
 import { isRoomCode, normalizeRoomCode } from "../net/codes.ts";
+import { keepStorage } from "../pwa/register.ts";
 import { loadSave, useGame } from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
 import { money } from "./format.ts";
+import { useOnline } from "./hooks.ts";
 import { MapStyleRow } from "./MapStyleField.tsx";
 import { ScreenTip } from "./ScreenTip.tsx";
 import { BotSpeedRow, SettingRow, SettingsGroup } from "./Settings.tsx";
@@ -21,12 +23,14 @@ function Rejoin() {
   const openRoom = useNet((s) => s.openRoom);
   const lastRoom = useNet((s) => s.lastRoom);
   const forgetLastRoom = useNet((s) => s.forgetLastRoom);
+  const online = useOnline();
   if (!lastRoom) return null;
   return (
     <div className="rejoin">
       <button
         type="button"
         className="btn gold"
+        disabled={!online}
         onClick={() => openRoom({ kind: lastRoom.kind, code: lastRoom.code })}
       >
         Rejoin game <span className="code">{lastRoom.code}</span>
@@ -83,6 +87,7 @@ function HostPanel({
   const hostRoom = useNet((s) => s.hostRoom);
   const [hosting, setHosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const online = useOnline();
 
   const host = async () => {
     setHosting(true);
@@ -109,14 +114,15 @@ function HostPanel({
         <MapStyleRow />
       </SettingsGroup>
       <p className="hint">
-        Open this on the TV. Everyone else scans its code to join from their
-        phone.
+        {online
+          ? "Open this on the TV. Everyone else scans its code to join from their phone."
+          : "You're offline. Hosting a game needs a connection."}
       </p>
       <div className="menu-actions">
         <button
           type="button"
           className="btn primary"
-          disabled={hosting}
+          disabled={hosting || !online}
           onClick={() => void host()}
         >
           {hosting ? "Hosting…" : "Host game"}
@@ -130,7 +136,8 @@ function HostPanel({
 function JoinPanel() {
   const openRoom = useNet((s) => s.openRoom);
   const [code, setCode] = useState("");
-  const ok = isRoomCode(code);
+  const online = useOnline();
+  const ok = online && isRoomCode(code);
   return (
     <form
       className="home-panel home-join"
@@ -155,7 +162,11 @@ function JoinPanel() {
           }
         />
       </label>
-      <p className="hint">The 4-letter code on the TV.</p>
+      <p className="hint">
+        {online
+          ? "The 4-letter code on the TV."
+          : "You're offline. Joining a game needs a connection."}
+      </p>
       <button type="submit" className="btn primary" disabled={!ok}>
         Join
       </button>
@@ -307,7 +318,10 @@ export function Menu() {
                     <button
                       type="button"
                       className="btn ghost"
-                      onClick={continueGame}
+                      onClick={() => {
+                        void keepStorage(navigator.storage);
+                        continueGame();
+                      }}
                     >
                       Continue game
                     </button>
@@ -315,14 +329,15 @@ export function Menu() {
                   <button
                     type="button"
                     className="btn primary"
-                    onClick={() =>
+                    onClick={() => {
+                      void keepStorage(navigator.storage);
                       newGame({
                         name: name.trim() || "You",
                         color,
                         opponents,
                         declareAmount,
-                      })
-                    }
+                      });
+                    }}
                   >
                     Start game
                   </button>

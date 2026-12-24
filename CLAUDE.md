@@ -21,6 +21,7 @@ Single-player (human vs bots) dice-driven railroad board game. Vite + React 19 +
 - Gameplay numbers belong in `src/engine/constants.ts`, not inline.
 - Track is hand-drawn in the editor (`editor.html`, `src/editor/`) and saved to `src/data/track.json`; edit it there, not by hand. Railroads not drawn yet fall back to their city routes in `railroads.ts`. Payouts are derived by code, never hand-typed. The exceptions are the destination tables in `tables.ts` and each railroad's `price` in `railroads.ts`: both are transcribed from the board game's charts.
 - Multiplayer: `server/` is Node 24 running `.ts` directly (no build step, `erasableSyntaxOnly`). The server is authoritative: clients in online mode never call `apply` or run bots. `src/net/protocol.ts` is the wire contract shared by client and server; change it there and keep `src/net/schema.ts` (server-only valibot) in sync, since a compile-time check enforces it. Room logic in `server/room.ts` stays pure, with time, randomness and hashing injected. Online play must never write the single-player save.
+- `src/pwa/` is the service worker for offline play. Page loads stay network-first, since multiplayer reloads depend on it, and `/api` and `/ws` are never cached.
 - Railroad colors and line patterns (8 colors x 4 patterns) are assigned by code in `src/data/railroadStyles.ts` so railroads meeting at a city differ; don't hand-pick them in `railroads.ts`.
 
 ## Originality

@@ -16,6 +16,16 @@ pnpm dev:mp            # server on :8787 + Vite on :5180, output prefixed [serve
 - Vite refuses to start a second dev server for the project. To run `dev:mp` alongside `pnpm dev`, use `pnpm dev:mp --bypass-lock` (extra args go to Vite). The `mp` entry in `.claude/launch.json` already does this.
 - `docker compose down` stops Postgres and keeps the data; `docker compose down -v` also deletes it.
 
+## Offline mode
+
+A service worker stores the game for offline play. Browsers only allow one over HTTPS or on localhost, so a phone on `http://<LAN-IP>` doesn't get it. It is only registered in production builds. To test it:
+
+1. `pnpm build`, then `pnpm start`.
+2. Open `http://localhost:8787`.
+3. Stop the server and reload. The game should still open.
+
+Afterwards, clear the site data for `localhost:8787` so the worker and its stored files don't linger.
+
 ## Postgres store tests
 
 The Postgres tests are skipped unless `TEST_DATABASE_URL` is set, so `pnpm check` needs no Docker.
