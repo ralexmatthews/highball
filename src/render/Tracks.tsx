@@ -13,7 +13,6 @@ import { useMapStyle } from "../store/mapStyle.ts";
 import { useNet } from "../store/netStore.ts";
 import { PLAYER_HEX } from "./colors.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
-import { legendCells } from "./legend.ts";
 import { circleGeo, rectGeo } from "./shared.ts";
 import { buildTrackMarks, edgeSegment } from "./trackGeometry.ts";
 
@@ -304,12 +303,9 @@ function BankLines({ owned }: { owned: string[] }) {
 
 const GLOW_A = new Color("#ffd60a");
 const GLOW_B = new Color("#ffef7a");
-const RING_A = new Color("#b88a00");
-const RING_B = new Color("#ffcc1a");
 const GLOW_WIDTH = 5.5;
 // While shopping the whole board is up, so the picked railroad's band is drawn wider.
 const SHOP_GLOW_WIDTH = 11;
-const RING_WIDTH = 2.2;
 
 type Seg = [number, number, number, number];
 
@@ -353,7 +349,7 @@ function Highlight() {
   );
 }
 
-// Highlighter band under railroads' track, and a ring around each one's legend card.
+// Highlighter band under railroads' track.
 function Glow({
   ids: key,
   pulse,
@@ -365,7 +361,6 @@ function Glow({
 }) {
   const bars = useRef<InstancedMesh>(null);
   const joints = useRef<InstancedMesh>(null);
-  const ringBars = useRef<InstancedMesh>(null);
   const glow = useMemo(
     () =>
       new MeshBasicMaterial({
@@ -375,50 +370,21 @@ function Glow({
       }),
     [],
   );
-  const ringMat = useMemo(
-    () =>
-      new MeshBasicMaterial({
-        depthWrite: false,
-        toneMapped: false,
-        color: RING_A,
-      }),
-    [],
-  );
-  useEffect(
-    () => () => {
-      glow.dispose();
-      ringMat.dispose();
-    },
-    [glow, ringMat],
-  );
+  useEffect(() => () => glow.dispose(), [glow]);
 
-  const shape = useMemo(() => {
+  const track = useMemo(() => {
     const ids = new Set(key.split(","));
-    const track: Seg[] = BOARD.edges
+    return BOARD.edges
       .filter((e) => ids.has(e.railroad))
-      .map((e) => edgeSegment(BOARD, e));
-    const ring: Seg[] = [];
-    for (const card of legendCells()) {
-      if (!ids.has(card.railroad)) continue;
-      const r = RING_WIDTH;
-      const { x, y, w, h } = card;
-      ring.push(
-        [x - r, y - r / 2, x + w + r, y - r / 2],
-        [x - r, y + h + r / 2, x + w + r, y + h + r / 2],
-        [x - r / 2, y - r, x - r / 2, y + h + r],
-        [x + w + r / 2, y - r, x + w + r / 2, y + h + r],
-      );
-    }
-    return { track, ring };
+      .map((e): Seg => edgeSegment(BOARD, e));
   }, [key]);
 
   useLayoutEffect(() => {
-    placeBars(bars.current, shape.track, width);
-    placeBars(ringBars.current, shape.ring, RING_WIDTH);
+    placeBars(bars.current, track, width);
     // Round joints fill the gaps where the track bends.
     const jm = joints.current;
     if (!jm) return;
-    shape.track.forEach(([x1, y1], i) => {
+    track.forEach(([x1, y1], i) => {
       const [wx, wz] = toWorld(x1, y1);
       dummy.position.set(wx, LAYER.selection, wz);
       dummy.rotation.set(0, 0, 0);
@@ -427,36 +393,28 @@ function Glow({
       jm.setMatrixAt(i, dummy.matrix);
     });
     jm.instanceMatrix.needsUpdate = true;
-  }, [shape, width]);
+  }, [track, width]);
 
   useFrame(({ invalidate }) => {
     if (!pulse) return;
     invalidate();
     const t = 0.5 + Math.sin(performance.now() / 260) * 0.5;
     glow.color.lerpColors(GLOW_A, GLOW_B, t);
-    ringMat.color.lerpColors(RING_A, RING_B, t);
   });
 
-  if (shape.track.length === 0) return null;
+  if (track.length === 0) return null;
   return (
     <group>
       <instancedMesh
         ref={bars}
-        args={[rectGeo, glow, shape.track.length]}
+        args={[rectGeo, glow, track.length]}
         renderOrder={0.8}
       />
       <instancedMesh
         ref={joints}
-        args={[circleGeo, glow, shape.track.length]}
+        args={[circleGeo, glow, track.length]}
         renderOrder={0.8}
       />
-      {shape.ring.length > 0 && (
-        <instancedMesh
-          ref={ringBars}
-          args={[rectGeo, ringMat, shape.ring.length]}
-          renderOrder={6}
-        />
-      )}
     </group>
   );
 }

@@ -3,7 +3,7 @@ import { MAP_HEIGHT, MAP_WIDTH } from "../data/geo.ts";
 // World units per map unit. The board lies in the XZ plane, Y is up.
 export const S = 0.01;
 
-// Board extents in map units (map is 975×610, plus a border for the title and legend).
+// Board extents in map units (map is 975×610, plus a border the photo map fades out over).
 // Side margins leave room for west-coast labels like "San Francisco–Oakland".
 export const BOARD_MIN_X = -48;
 export const BOARD_MAX_X = MAP_WIDTH + 48;

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { CanvasTexture, PerspectiveCamera, SRGBColorSpace } from "three";
 import statesUrl from "us-atlas/states-albers-10m.json?url";
 import { BOARD } from "../data/board.ts";
-import { isShopping, useGame } from "../store/gameStore.ts";
+import { useGame } from "../store/gameStore.ts";
 import { useMapStyle } from "../store/mapStyle.ts";
 import { useNet } from "../store/netStore.ts";
 import { DEEP, drawBaseMap, WATER, type StatesTopology } from "./baseMap.ts";
@@ -16,7 +16,6 @@ import {
   toMap,
   toWorld,
 } from "./coords.ts";
-import { legendAt } from "./legend.ts";
 import { TAP_SLOP } from "./shared.ts";
 import { nearestRailroad } from "./trackGeometry.ts";
 
@@ -30,14 +29,12 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
   return img;
 }
 
-// Railroad under the pointer: a legend card, or the nearest track within a few screen pixels.
+// Railroad under the pointer: the nearest track within a few screen pixels.
 function pickRailroad(
   ev: ThreeEvent<PointerEvent | MouseEvent>,
   viewH: number,
 ): string | null {
   const [x, y] = toMap(ev.point.x, ev.point.z);
-  const card = legendAt(x, y);
-  if (card) return card;
   const cam = ev.camera;
   const fov = cam instanceof PerspectiveCamera ? cam.fov : 38;
   const worldPerPx =
@@ -100,13 +97,7 @@ export function BoardSurface() {
         rotation-x={-Math.PI / 2}
         onClick={(ev) => {
           if (tv || ev.delta > TAP_SLOP) return;
-          const [x, y] = toMap(ev.point.x, ev.point.z);
-          const card = legendAt(x, y);
-          // Cards sit at the board's edge, so frame their line; track clicks are already in view.
-          // While shopping the whole board is already up.
-          if (card)
-            selectRailroad(card, { frame: !isShopping(useGame.getState()) });
-          else selectRailroad(pickRailroad(ev, viewH));
+          selectRailroad(pickRailroad(ev, viewH));
         }}
         onPointerMove={(ev) => {
           if (tv || ev.buttons !== 0) return;

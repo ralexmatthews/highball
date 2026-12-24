@@ -13,11 +13,8 @@ import {
   BOARD_MIN_X,
   BOARD_MIN_Y,
 } from "./coords.ts";
-import { BOARD } from "../data/board.ts";
-import type { LinePattern } from "../data/railroadStyles.ts";
 import { FIPS_TO_POSTAL } from "./fips.ts";
 import { project } from "../data/geo.ts";
-import { legendCells } from "./legend.ts";
 
 type Topology = Parameters<typeof feature>[0];
 type GeometryObject = Parameters<typeof neighbors>[0][number];
@@ -33,6 +30,12 @@ export type StatesTopology = Topology & {
 export const WATER = "#b8cdd3";
 export const DEEP = "#121619";
 const EDGE_FADE = 40;
+// Evens out the photo's dark forests and pale deserts to a mid-light tone that both the dark
+// casings and every line color stand out from.
+const LAND_FILTER = "contrast(0.75) brightness(1.2) saturate(1.15)";
+const LAND_WASH = 0.07;
+// Ocean, Canada and Mexico: quieter than the board's states, but still clearly there.
+const OUTSIDE_FILTER = "saturate(0.6) brightness(1.15)";
 const PAPER = "#efe6cf";
 const INK = "#3b2a1a";
 
@@ -47,19 +50,19 @@ const CLASSIC = {
 } as const;
 
 const REALISTIC = {
-  // Soft light keeps the terrain; a light color pass makes regions tell apart.
+  // Soft light keeps the terrain; a color pass makes regions tell apart.
   tints: [
     { blend: "soft-light", alpha: 0.35 },
-    { blend: "color", alpha: 0.12 },
+    { blend: "color", alpha: 0.15 },
   ],
-  stateLine: "rgba(255,248,230,0.3)",
+  stateLine: "rgba(50,35,20,0.4)",
   borders: [
-    { color: "rgba(20,15,10,0.55)", width: 2.6 },
-    { color: "#f4e6c4", width: 1.3 },
+    { color: "rgba(255,248,230,0.6)", width: 3 },
+    { color: "#5a3413", width: 1.5 },
   ],
   coast: null,
-  labelFill: "rgba(255,246,225,0.8)",
-  labelShadow: "rgba(0,0,0,0.75)",
+  labelFill: "rgba(255,248,230,0.92)",
+  labelShadow: "rgba(0,0,0,0.85)",
 } as const;
 
 // Hand-placed region label centers (lon/lat). Stacked labels put each word on its own line.
@@ -182,15 +185,19 @@ export function drawBaseMap(
   if (imagery) {
     // Photo everywhere, then mute everything outside the board's states.
     ctx.save();
-    ctx.filter = "brightness(1.25)";
+    ctx.filter = LAND_FILTER;
     ctx.drawImage(imagery, BOARD_MIN_X, BOARD_MIN_Y, boardW, boardH);
+    ctx.filter = "none";
+    ctx.globalAlpha = LAND_WASH;
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(BOARD_MIN_X, BOARD_MIN_Y, boardW, boardH);
     ctx.restore();
     ctx.save();
     ctx.beginPath();
     ctx.rect(BOARD_MIN_X, BOARD_MIN_Y, boardW, boardH);
     for (const g of geoms) path(feature(topo, g));
     ctx.clip("evenodd");
-    ctx.filter = "saturate(0.35) brightness(0.6)";
+    ctx.filter = OUTSIDE_FILTER;
     ctx.drawImage(imagery, BOARD_MIN_X, BOARD_MIN_Y, boardW, boardH);
     ctx.restore();
     fadeEdges(ctx, boardW, boardH);
@@ -274,7 +281,6 @@ export function drawBaseMap(
   ctx.restore();
 
   drawTitle(ctx);
-  drawLegend(ctx);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   return canvas;
 }
@@ -346,55 +352,5 @@ function drawTitle(ctx: CanvasRenderingContext2D) {
   ctx.letterSpacing = "1px";
   ctx.fillStyle = INK;
   ctx.fillText("A railroad game of fortune", x + 2, y + 18);
-  ctx.restore();
-}
-
-export function strokeStyleSample(
-  ctx: CanvasRenderingContext2D,
-  pattern: LinePattern,
-  color: string,
-  x: number,
-  y: number,
-  len: number,
-) {
-  ctx.fillStyle = color;
-  ctx.strokeStyle = color;
-  if (pattern === "solid") {
-    ctx.fillRect(x, y - 0.55, len, 1.1);
-  } else if (pattern === "dots") {
-    for (let i = 0; i <= len; i += 2.6) {
-      ctx.beginPath();
-      ctx.arc(x + i, y, 0.8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (pattern === "squares") {
-    for (let i = 0; i <= len; i += 3)
-      ctx.fillRect(x + i - 0.75, y - 0.75, 1.5, 1.5);
-  } else {
-    ctx.lineWidth = 0.65;
-    for (let i = 1.6; i <= len; i += 3.2) {
-      ctx.beginPath();
-      ctx.moveTo(x + i - 1.2, y - 1.1);
-      ctx.lineTo(x + i, y);
-      ctx.lineTo(x + i - 1.2, y + 1.1);
-      ctx.stroke();
-    }
-  }
-}
-
-function drawLegend(ctx: CanvasRenderingContext2D) {
-  ctx.save();
-  ctx.textBaseline = "middle";
-  ctx.textAlign = "left";
-  for (const c of legendCells()) {
-    const r = BOARD.railroadById[c.railroad];
-    if (!r) continue;
-    ctx.fillStyle = "rgba(239,230,207,0.85)";
-    ctx.fillRect(c.x, c.y, c.w, c.h);
-    strokeStyleSample(ctx, r.pattern, r.color, c.x + 3, c.y + 6, c.w - 6);
-    ctx.fillStyle = INK;
-    ctx.font = "bold 6.5px Georgia, serif";
-    ctx.fillText(r.code, c.x + 3, c.y + 13);
-  }
   ctx.restore();
 }
