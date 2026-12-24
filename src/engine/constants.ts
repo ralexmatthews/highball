@@ -1,7 +1,7 @@
 // Gameplay numbers. Tune here, never inline.
 
 // Bump when saved games stop matching the board or state shape.
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 
 export const STARTING_CASH = 20_000;
 export const DEFAULT_DECLARE_AMOUNT = 200_000;

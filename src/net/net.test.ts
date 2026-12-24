@@ -20,6 +20,14 @@ describe("redactState", () => {
     expect(JSON.stringify(r)).not.toContain(String(s.rng));
     expect(s.options.seed).toBe(1234);
   });
+
+  it("hides the bots' strategies", () => {
+    const s = newGame(4, 1234);
+    expect(s.players[1]?.strategy).not.toBeNull();
+    expect(redactState(s).players.map((p) => p.strategy)).toEqual(
+      Array(4).fill(null),
+    );
+  });
 });
 
 describe("codes", () => {

@@ -31,7 +31,7 @@ This game is meant to be a 1-to-1 faithful implementation of the Rail Baron/Boxc
 
 - Tests sit next to their source as `*.test.ts` (Vitest, node environment).
 - The engine and data validation need thorough tests. Seed the RNG to make tests deterministic.
-- Bot changes: check them with headless bot-vs-bot simulations once `sim` exists, not just unit tests.
+- Bot changes: check them with headless bot-vs-bot simulations (`pnpm sim [games]`), not just unit tests. A strategy should win 17-33% of four-bot games.
 
 ## Style
 

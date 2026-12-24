@@ -14,6 +14,18 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
   "white",
 ];
 
+// What a bot likes to buy. Fans favor the railroads of one part of the country.
+export const BOT_STRATEGIES = [
+  "tycoon",
+  "bargain",
+  "network",
+  "monopolist",
+  "westFan",
+  "northFan",
+  "northeastFan",
+] as const;
+export type BotStrategy = (typeof BOT_STRATEGIES)[number];
+
 export type TrainKind = "freight" | "express" | "superchief";
 export type PlayerId = string;
 export type Payee = PlayerId | "bank";
@@ -35,6 +47,8 @@ export interface Player {
   name: string;
   color: PlayerColor;
   isBot: boolean;
+  // Secret: never shown, and null for humans and in online clients.
+  strategy: BotStrategy | null;
   cash: number;
   train: TrainKind;
   home: City | null;

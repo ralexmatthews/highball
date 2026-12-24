@@ -5,7 +5,7 @@ import {
   getRailroad,
   otherEnd,
 } from "../data/board.ts";
-import { citiesInRegion, getCity, type City } from "../data/cities.ts";
+import { citiesInRegion, type City } from "../data/cities.ts";
 import { REGION_IDS, type RegionId } from "../data/regions.ts";
 import { CITY_TABLES, tableProbability } from "../data/tables.ts";
 import {
@@ -32,6 +32,7 @@ import {
   type PlayerId,
 } from "../engine/index.ts";
 import { catchStep, safeHomeStep } from "./rover.ts";
+import { bidLimit, railroadScore, savingUp } from "./strategies.ts";
 
 function reserve(state: GameState): number {
   return state.allSoldOnce ? 22_000 : 12_000;
@@ -54,21 +55,6 @@ export function bestRegion(here: City): RegionId {
   return best;
 }
 
-function railroadScore(state: GameState, p: Player, railroad: string): number {
-  const r = getRailroad(railroad);
-  const mine = new Set(
-    ownedRailroads(state, p.id).flatMap((id) => getRailroad(id).cities),
-  );
-  let score = 0;
-  for (const c of r.cities) {
-    score += getCity(c).weight * 2;
-    if (mine.has(c)) score += 3;
-    if (c === p.home) score += 4;
-  }
-  score += r.dots * 0.4;
-  return score / (r.price / 1000);
-}
-
 function purchase(state: GameState, p: Player): Action {
   const keep = reserve(state);
   const owned = ownedRailroads(state, p.id).length;
@@ -83,6 +69,7 @@ function purchase(state: GameState, p: Player): Action {
   if (p.train === "freight" && p.cash >= EXPRESS_PRICE + keep && owned >= 1) {
     return { type: "buyTrain", player: p.id, train: "express" };
   }
+  if (savingUp(state, p, keep)) return { type: "skipPurchase", player: p.id };
   let best: string | null = null;
   let bestScore = 0;
   for (const r of bankRailroads(state)) {
@@ -154,8 +141,7 @@ function auctionChoice(state: GameState, p: Player): Action {
   const ph = state.phase;
   if (ph.kind !== "auction") throw new Error("Not an auction");
   const bid = nextMinBid(ph);
-  const value = getRailroad(ph.railroad).price * 0.8;
-  if (bid <= value && p.cash - bid >= reserve(state)) {
+  if (bid <= bidLimit(p, ph.railroad) && p.cash - bid >= reserve(state)) {
     return { type: "bid", player: p.id, amount: bid };
   }
   return { type: "passBid", player: p.id };

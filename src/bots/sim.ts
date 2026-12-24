@@ -49,7 +49,8 @@ export function simulate(
         `Bot ${who} made an illegal ${action.type} in ${state.phase.kind}: ${r.error}`,
       );
     }
-    state = r.state;
+    // Nothing here reads the log, and copying it every action is slow.
+    state = { ...r.state, log: [] };
     actions++;
   }
   return { state, actions, turns: state.turnNumber, winner: state.winner };
