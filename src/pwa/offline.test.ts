@@ -124,6 +124,16 @@ describe("staleCaches", () => {
     ).toEqual(["highball-a"]);
   });
 
+  it("leaves newer builds alone", () => {
+    expect(
+      staleCaches(["highball-a", "highball-b", "highball-c"], "highball-b"),
+    ).toEqual([]);
+  });
+
+  it("deletes nothing when the current build has no cache", () => {
+    expect(staleCaches(["highball-a", "highball-b"], "highball-c")).toEqual([]);
+  });
+
   it("keeps the only build", () => {
     expect(staleCaches(["highball-a"], "highball-a")).toEqual([]);
   });

@@ -54,9 +54,7 @@ export function staleCaches(
   keys: readonly string[],
   current: string,
 ): string[] {
-  const others = keys.filter(
-    (key) => key.startsWith(CACHE_PREFIX) && key !== current,
-  );
-  // The newest other build stays for pages still open on it.
-  return others.slice(0, -1);
+  const own = keys.filter((key) => key.startsWith(CACHE_PREFIX));
+  // Keeps the build before this one, for pages still open on it, and any newer.
+  return own.slice(0, Math.max(0, own.indexOf(current) - 1));
 }
