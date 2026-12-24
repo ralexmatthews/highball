@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { EdgeId } from "../data/board.ts";
+import { getEdge, nodeOfCity, type EdgeId } from "../data/board.ts";
+import type { City } from "../data/cities.ts";
 import { ROUTE_RIVAL_FEE_WEIGHT, ROUTE_TURN_VALUE } from "./constants.ts";
 import {
   cheapestRoute,
   expectedDotsPerTurn,
+  ownRouteDiffers,
+  planRoute,
   reachChance,
   turnsFor,
   type RouteCosts,
   type RouteGraph,
 } from "./route.ts";
+import { legEdges, midGame, must, rngFor, walk } from "./testUtils.ts";
 
 const A = 0;
 const B = 1;
@@ -155,5 +159,44 @@ describe("reachChance", () => {
     expect(reachChance("freight", 18)).toBeCloseTo(1 / 216, 5);
     expect(reachChance("superchief", 13)).toBeGreaterThan(0.25);
     expect(reachChance("superchief", 19)).toBe(0);
+  });
+});
+
+describe("own-railroads route", () => {
+  const trip = (from: City, to: City, owned: string[]) => {
+    const s = midGame([from, "Miami"], { destination: to });
+    for (const r of owned) s.owners[r] = "p0";
+    return { s, target: nodeOfCity(to) };
+  };
+  const roadsOn = (edges: EdgeId[]) =>
+    new Set(edges.map((e) => getEdge(e).railroad));
+
+  it("stays on owned track even when it's longer", () => {
+    const { s, target } = trip("New York", "Buffalo", ["prr"]);
+    const own = planRoute(s, "p0", target, { ownOnly: true });
+    expect(roadsOn(own)).toEqual(new Set(["prr"]));
+    expect(own.length).toBeGreaterThan(planRoute(s, "p0", target).length);
+    expect(ownRouteDiffers(s, "p0", target)).toBe(true);
+  });
+
+  it("isn't offered when owned track doesn't go all the way", () => {
+    const { s, target } = trip("New York", "Miami", ["prr"]);
+    expect(planRoute(s, "p0", target, { ownOnly: true })).toEqual([]);
+    expect(ownRouteDiffers(s, "p0", target)).toBe(false);
+  });
+
+  it("isn't offered when the suggested route is already all yours", () => {
+    const { s, target } = trip("New York", "Buffalo", ["prr", "nyc"]);
+    expect(ownRouteDiffers(s, "p0", target)).toBe(false);
+  });
+
+  it("doesn't reuse links already ridden this turn", () => {
+    const { s, target } = trip("New York", "Buffalo", ["prr"]);
+    s.rng = rngFor([3, 4]);
+    const first = legEdges("New York", "Buffalo", "prr")[0]!;
+    const moved = walk(must(s, { type: "rollMove", player: "p0" }), [first]);
+    const rest = planRoute(moved, "p0", target, { ownOnly: true });
+    expect(rest.length).toBeGreaterThan(0);
+    expect(rest).not.toContain(first);
   });
 });

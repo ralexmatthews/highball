@@ -5,7 +5,10 @@ import {
   forcedStep,
   getPlayer,
   legalSteps,
+  movesThisTurn,
+  ownRouteDiffers,
   stepExtraFee,
+  targetNode,
   type GameState,
   type Player,
 } from "../engine/index.ts";
@@ -48,18 +51,40 @@ function RouteOptions({ game, p }: { game: GameState; p: Player }) {
         <RouteToggle />
       </>
     );
+  const target = targetNode(p);
+  const ownRoute = target !== null && ownRouteDiffers(game, p.id, target);
   return (
     <>
-      <div className="row">
-        <button
-          type="button"
-          className="btn small"
-          onClick={() => setAutoRoute(true)}
-        >
-          Auto-route
-        </button>
-        <RouteToggle short />
-      </div>
+      {ownRoute ? (
+        <>
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => setAutoRoute("suggested")}
+          >
+            Auto suggested route
+          </button>
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => setAutoRoute("own")}
+          >
+            Auto my routes
+          </button>
+          <RouteToggle />
+        </>
+      ) : (
+        <div className="row">
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => setAutoRoute("suggested")}
+          >
+            Auto-route
+          </button>
+          <RouteToggle short />
+        </div>
+      )}
       <div className="options">
         {legalSteps(game).map((eid) => {
           const e = getEdge(eid);
@@ -143,12 +168,14 @@ function NavFor({ game, p }: { game: GameState; p: Player }) {
       </div>
     );
   if (game.phase.kind !== "moving") return null;
-  const left = game.turn.movesLeft;
+  const left = movesThisTurn(game, p.id);
+  const { bonusDue, bonusTaken, movesLeft, red } = game.turn;
+  // Arriving early gives up the dice moves but not the bonus, so the split still matters.
   const bonus =
-    game.turn.bonusDue && !game.turn.bonusTaken
-      ? game.turn.red === null
+    bonusDue && !bonusTaken
+      ? red === null
         ? "Bonus due"
-        : `+${game.turn.red} bonus`
+        : `${movesLeft} + ${red} bonus`
       : null;
   return (
     <div className="nav" data-pointer-avoid>

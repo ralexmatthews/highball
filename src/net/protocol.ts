@@ -7,7 +7,7 @@ import type {
   PlayerColor,
   PlayerId,
 } from "../engine/index.ts";
-import type { BotSpeed } from "../store/automation.ts";
+import type { AutoRoute, BotSpeed } from "../store/automation.ts";
 
 export const PROTOCOL_VERSION = 1;
 export const WS_PATH = "/ws";
@@ -40,7 +40,7 @@ export interface RoomConfig {
 }
 
 export interface SeatPrefs {
-  autoRoute: boolean;
+  autoRoute: AutoRoute;
   // auctionKey of the auction this seat dropped out of.
   auctionDropout: string | null;
 }
@@ -96,7 +96,7 @@ export type ClientMsg =
   | { t: "start" }
   // Seat play. `id` makes resends idempotent.
   | { t: "action"; id: string; action: Action }
-  | { t: "prefs"; autoRoute?: boolean; dropOutOfAuction?: boolean }
+  | { t: "prefs"; autoRoute?: AutoRoute; dropOutOfAuction?: boolean }
   | { t: "standIn"; seatIndex: number; on: boolean }
   | { t: "revealCodes" }
   | { t: "ping"; n: number };

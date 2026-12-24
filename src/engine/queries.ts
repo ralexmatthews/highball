@@ -173,6 +173,27 @@ export function connectsToOwned(
   return mine.some((r) => [...nodesOf(r)].some((n) => nodes.has(n)));
 }
 
+// Cities a player could reach on their own track by adding this railroad, but can't yet. Twin
+// cities share a dot, so track to either reaches both.
+export function newCities(
+  state: GameState,
+  playerId: PlayerId,
+  railroad: string,
+): City[] {
+  const reached = new Set(
+    ownedRailroads(state, playerId).flatMap((r) =>
+      getRailroad(r).cities.map(nodeOfCity),
+    ),
+  );
+  const added = new Set(getRailroad(railroad).cities.map(nodeOfCity));
+  return [...added]
+    .filter((n) => !reached.has(n))
+    .flatMap((n) => {
+      const node = BOARD.nodes[n];
+      return [node?.city, node?.twin].filter((c) => c != null);
+    });
+}
+
 export function bankRailroads(state: GameState): string[] {
   return Object.keys(state.owners).filter((r) => state.owners[r] === null);
 }

@@ -1,4 +1,5 @@
 import { chooseAction } from "../bots/policy.ts";
+import type { EdgeId, NodeId } from "../data/board.ts";
 import {
   actor,
   forcedStep,
@@ -18,6 +19,9 @@ export function auctionKey(state: GameState): string | null {
     ? `${ph.railroad}:${ph.seller}:${ph.minBid}`
     : null;
 }
+
+// Drive a human's train along the suggested route, or only along railroads they own.
+export type AutoRoute = false | "suggested" | "own";
 
 export interface AutoAction {
   action: Action;
@@ -51,7 +55,7 @@ function delayFor(state: GameState, action: Action, opts: AutoOptions): number {
 
 // Per-player automation settings. A stand-in is a bot playing for an absent human.
 export interface SeatAuto {
-  autoRoute: boolean;
+  autoRoute: AutoRoute;
   auctionDropout: string | null;
   standIn: boolean;
 }
@@ -64,14 +68,14 @@ export interface AutoOptions {
 
 // Single-player: the same settings for whichever human is acting.
 export function soloSeat(
-  autoRoute: boolean,
+  autoRoute: AutoRoute,
   auctionDropout: string | null = null,
 ): (id: PlayerId) => SeatAuto {
   return () => ({ autoRoute, auctionDropout, standIn: false });
 }
 
 export interface SeatPrefsLike {
-  autoRoute: boolean;
+  autoRoute: AutoRoute;
   auctionDropout: string | null;
 }
 
@@ -90,6 +94,18 @@ export function reconcileSeatPrefs<T extends SeatPrefsLike>(
     auctionDropout === prefs.auctionDropout
     ? prefs
     : { ...prefs, autoRoute, auctionDropout };
+}
+
+// The path auto-route follows. Falls back to the suggested route if owned track can't get there.
+export function autoRoutePath(
+  state: GameState,
+  who: PlayerId,
+  target: NodeId,
+  mode: AutoRoute,
+): EdgeId[] {
+  const own =
+    mode === "own" ? planRoute(state, who, target, { ownOnly: true }) : [];
+  return own.length > 0 ? own : planRoute(state, who, target);
 }
 
 // What happens next without human input: a bot's move, or a human's forced/auto-routed step.
@@ -122,7 +138,9 @@ export function nextAutoAction(
   if (seat.autoRoute) {
     const target = targetNode(p);
     const first =
-      target === null ? undefined : planRoute(state, who, target)[0];
+      target === null
+        ? undefined
+        : autoRoutePath(state, who, target, seat.autoRoute)[0];
     if (first !== undefined) {
       return {
         action: { type: "step", player: who, edge: first },

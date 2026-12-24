@@ -476,19 +476,19 @@ describe("gameStore online mode", () => {
     const game = newGame(3, 1);
     const ws = openSeat("tok");
     ws.deliver(welcome(room(1, game)));
-    useGame.getState().setAutoRoute(true);
-    expect(ws.sentOf("prefs")).toEqual([{ t: "prefs", autoRoute: true }]);
+    useGame.getState().setAutoRoute("own");
+    expect(ws.sentOf("prefs")).toEqual([{ t: "prefs", autoRoute: "own" }]);
     ws.deliver({
       t: "room",
       room: room(2, game, {
         you: {
           seatIndex: 1,
           rejoinCode: "1234",
-          prefs: { autoRoute: true, auctionDropout: null },
+          prefs: { autoRoute: "own", auctionDropout: null },
         },
       }),
     });
-    expect(useGame.getState().autoRoute).toBe(true);
+    expect(useGame.getState().autoRoute).toBe("own");
     ws.deliver({ t: "room", room: room(3, game) });
     expect(useGame.getState().autoRoute).toBe(false);
     useGame.getState().dropOutOfAuction();

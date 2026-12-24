@@ -7,6 +7,7 @@ import {
   connectsToOwned,
   EXPRESS_PRICE,
   getPlayer,
+  newCities,
   SUPERCHIEF_PRICE,
   type Action,
   type GameState,
@@ -58,6 +59,11 @@ function itemsFor(game: GameState, p: Player): Item[] {
       price: SUPERCHIEF_PRICE,
     });
   return [...roads, ...trains];
+}
+
+function newCitiesText(count: number): string {
+  if (count === 0) return "No new cities";
+  return `+${count} new ${count === 1 ? "city" : "cities"}`;
 }
 
 // Purchase mode: every railroad and train for sale in a bar across the bottom. The card in the
@@ -215,7 +221,9 @@ function ShopBar({ game, p }: { game: GameState; p: Player }) {
                     <RoadSwatch road={item.road} />
                     {item.road.code}
                   </span>
-                  <span className="shop-name">{item.road.name}</span>
+                  <span className="shop-name">
+                    {newCitiesText(newCities(game, p.id, item.road.id).length)}
+                  </span>
                 </>
               ) : (
                 <>

@@ -17,6 +17,7 @@ import {
 import {
   auctionKey,
   nextAutoAction,
+  type AutoRoute,
   reconcileSeatPrefs,
   soloSeat,
   TURN_PAUSE_MS,
@@ -76,7 +77,7 @@ export interface GameStore {
   // The player this device controls; null for a spectator (TV) view.
   localPlayerId: PlayerId | null;
   prefs: Prefs;
-  autoRoute: boolean;
+  autoRoute: AutoRoute;
   // Highlight the suggested route. Off by default and reset each turn.
   showRoute: boolean;
   // Auction the human dropped out of; their turns in it pass automatically.
@@ -96,7 +97,7 @@ export interface GameStore {
   quitToMenu: () => void;
   dispatch: (action: Action) => void;
   setPrefs: (prefs: Partial<Prefs>) => void;
-  setAutoRoute: (on: boolean) => void;
+  setAutoRoute: (mode: AutoRoute) => void;
   toggleRoute: () => void;
   dropOutOfAuction: () => void;
   selectRailroad: (id: string | null, opts?: { frame?: boolean }) => void;
@@ -108,7 +109,7 @@ export interface GameStore {
   receiveGame: (game: GameState | null, localPlayerId: PlayerId | null) => void;
   // Online: this seat's server-side prefs.
   receivePrefs: (
-    prefs: { autoRoute: boolean; auctionDropout: string | null } | null,
+    prefs: { autoRoute: AutoRoute; auctionDropout: string | null } | null,
   ) => void;
   // Back to local mode after leaving a room.
   leaveOnline: () => void;
@@ -382,10 +383,10 @@ export const useGame = create<GameStore>((set, get) => {
       schedule();
     },
 
-    setAutoRoute(on) {
-      set({ autoRoute: on });
+    setAutoRoute(mode) {
+      set({ autoRoute: mode });
       if (get().mode === "online")
-        useNet.getState().setPrefs({ autoRoute: on });
+        useNet.getState().setPrefs({ autoRoute: mode });
       else schedule();
     },
 

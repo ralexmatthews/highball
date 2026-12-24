@@ -37,7 +37,7 @@ import {
   type SessionRole,
   type SessionStore,
 } from "../net/session.ts";
-import type { BotSpeed } from "./automation.ts";
+import type { AutoRoute, BotSpeed } from "./automation.ts";
 import { useGame } from "./gameStore.ts";
 
 export type { NetRoute } from "../net/route.ts";
@@ -109,7 +109,7 @@ export interface NetStore {
   // Play.
   sendAction: (action: Action) => void;
   setPrefs: (patch: {
-    autoRoute?: boolean;
+    autoRoute?: AutoRoute;
     dropOutOfAuction?: boolean;
   }) => void;
   setStandIn: (seatIndex: number, on: boolean) => void;
@@ -184,8 +184,8 @@ let socket: RoomSocket | null = null;
 // Cleared only by its own ack/reject or the timeout: other players' changes also bump rev.
 let pending: { id: string; action: Action; sent: boolean } | null = null;
 let pendingTimer: unknown = null;
-// An auto-route toggle the server hasn't echoed yet, so older room updates don't undo it.
-let wantedAutoRoute: { on: boolean; until: number } | null = null;
+// An auto-route choice the server hasn't echoed yet, so older room updates don't undo it.
+let wantedAutoRoute: { mode: AutoRoute; until: number } | null = null;
 // Tokens by room code, in case storage is blocked or full.
 const creds: Record<string, Partial<Record<SessionRole, string>>> = {};
 
@@ -340,8 +340,13 @@ function syncGame(room: RoomView | null, prev: RoomView | null) {
     g.receiveGame(game, pid);
   const prefs = room?.you?.prefs ?? null;
   const want = wantedAutoRoute;
-  if (want && prefs && prefs.autoRoute !== want.on && deps.now() < want.until) {
-    useGame.getState().receivePrefs({ ...prefs, autoRoute: want.on });
+  if (
+    want &&
+    prefs &&
+    prefs.autoRoute !== want.mode &&
+    deps.now() < want.until
+  ) {
+    useGame.getState().receivePrefs({ ...prefs, autoRoute: want.mode });
     return;
   }
   wantedAutoRoute = null;
@@ -653,7 +658,7 @@ export const useNet = create<NetStore>((set, get) => ({
     send({ t: "prefs", ...patch });
     if (patch.autoRoute !== undefined)
       wantedAutoRoute = {
-        on: patch.autoRoute,
+        mode: patch.autoRoute,
         until: deps.now() + ACTION_TIMEOUT_MS,
       };
   },

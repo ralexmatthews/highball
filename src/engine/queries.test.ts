@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOARD } from "../data/board.ts";
-import { connectsToOwned, feesOwed } from "./queries.ts";
+import { connectsToOwned, feesOwed, newCities } from "./queries.ts";
 import { newGame } from "./testUtils.ts";
 
 describe("feesOwed for any player", () => {
@@ -40,14 +40,14 @@ describe("feesOwed for any player", () => {
   });
 });
 
-describe("connectsToOwned", () => {
-  const owning = (ids: string[]) => {
-    const g = newGame(2);
-    const owners = { ...g.owners };
-    for (const id of ids) owners[id] = g.players[0]!.id;
-    return { ...g, owners };
-  };
+const owning = (ids: string[]) => {
+  const g = newGame(2);
+  const owners = { ...g.owners };
+  for (const id of ids) owners[id] = g.players[0]!.id;
+  return { ...g, owners };
+};
 
+describe("connectsToOwned", () => {
   it("is false with no railroads owned", () => {
     expect(connectsToOwned(newGame(2), "p0", "prr")).toBe(false);
   });
@@ -64,5 +64,36 @@ describe("connectsToOwned", () => {
       (r) => !connectsToOwned(s, "p0", r.id) && r.id !== "nh",
     );
     expect(far).toBeDefined();
+  });
+});
+
+describe("newCities", () => {
+  it("counts every city on a first railroad", () => {
+    expect(newCities(newGame(2), "p0", "nyc").sort()).toEqual(
+      [...BOARD.railroadById.nyc!.cities].sort(),
+    );
+  });
+
+  it("leaves out cities you already reach", () => {
+    const mine = new Set(BOARD.railroadById.prr!.cities);
+    const added = newCities(owning(["prr"]), "p0", "nyc");
+    expect(added).not.toContain("New York");
+    expect(added.sort()).toEqual(
+      BOARD.railroadById.nyc!.cities.filter((c) => !mine.has(c)).sort(),
+    );
+  });
+
+  it("ignores railroads other players own", () => {
+    const s = owning(["prr"]);
+    expect(newCities(s, "p1", "nyc")).toContain("New York");
+  });
+
+  it("counts both twin cities, once", () => {
+    const first = newCities(newGame(2), "p0", "gn");
+    expect(first).toContain("Minneapolis");
+    expect(first).toContain("St. Paul");
+    const second = newCities(owning(["gn"]), "p0", "np");
+    expect(second).not.toContain("Minneapolis");
+    expect(second).not.toContain("St. Paul");
   });
 });

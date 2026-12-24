@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nodeOfCity } from "../data/board.ts";
+import { getEdge, nodeOfCity } from "../data/board.ts";
 import { apply, legalSteps } from "../engine/index.ts";
 import {
   legEdges,
@@ -14,6 +14,7 @@ import {
   nextAutoAction,
   reconcileSeatPrefs,
   soloSeat,
+  type AutoRoute,
 } from "./automation.ts";
 
 const opts = { speed: "fast" as const, seat: soloSeat(false) };
@@ -74,10 +75,32 @@ describe("automation", () => {
   it("follows the planned route when auto-route is on", () => {
     let s = midGame(["Chicago", "Boston"], { destination: "St. Louis" });
     s = must({ ...s, rng: rngFor([3, 3]) }, { type: "rollMove", player: "p0" });
-    const next = nextAutoAction(s, { speed: "fast", seat: soloSeat(true) });
+    const next = nextAutoAction(s, {
+      speed: "fast",
+      seat: soloSeat("suggested"),
+    });
     expect(next?.action.type).toBe("step");
     const after = must(s, next!.action);
     expect(after.players[0]!.at).not.toBe(nodeOfCity("Chicago"));
+  });
+
+  it("rides only the player's own railroads when asked to", () => {
+    let s = midGame(["New York", "Miami"], { destination: "Buffalo" });
+    s.owners.prr = "p0";
+    s = must({ ...s, rng: rngFor([3, 4]) }, { type: "rollMove", player: "p0" });
+    const ride = (mode: AutoRoute) => {
+      let g = s;
+      const roads = new Set<string>();
+      for (let i = 0; i < 20 && g.phase.kind === "moving"; i++) {
+        const a = nextAutoAction(g, { ...opts, seat: soloSeat(mode) })!.action;
+        if (a.type === "step") roads.add(getEdge(a.edge).railroad);
+        g = must(g, a);
+      }
+      return roads;
+    };
+    // NYC gets there this turn; PA is free but takes two.
+    expect(ride("suggested")).toContain("nyc");
+    expect(ride("own")).toEqual(new Set(["prr"]));
   });
 });
 
@@ -123,7 +146,7 @@ describe("auction drop-out", () => {
     const s = newGame(3);
     expect(nextAutoAction(s, opts)).toBeNull();
     const seat = (id: string) => ({
-      autoRoute: false,
+      autoRoute: false as const,
       auctionDropout: null,
       standIn: id === "p0",
     });
@@ -135,12 +158,18 @@ describe("auction drop-out", () => {
 });
 
 describe("reconcileSeatPrefs", () => {
-  const prefs = { autoRoute: true, auctionDropout: "x", extra: 1 };
+  const prefs = {
+    autoRoute: "suggested" as const,
+    auctionDropout: "x",
+    extra: 1,
+  };
 
   it("drops auto-route when the turn changes or the move ends", () => {
     const a = newGame(3);
     const moving = { ...a, phase: { kind: "moving" as const } } as typeof a;
-    expect(reconcileSeatPrefs(moving, moving, prefs).autoRoute).toBe(true);
+    expect(reconcileSeatPrefs(moving, moving, prefs).autoRoute).toBe(
+      "suggested",
+    );
     expect(reconcileSeatPrefs(null, moving, prefs).autoRoute).toBe(false);
     expect(
       reconcileSeatPrefs(moving, { ...moving, current: 1 }, prefs).autoRoute,
@@ -153,7 +182,7 @@ describe("reconcileSeatPrefs", () => {
     const r = reconcileSeatPrefs(s, s, prefs);
     expect(r.auctionDropout).toBeNull();
     expect(r.extra).toBe(1);
-    const same = { autoRoute: false, auctionDropout: null };
+    const same = { autoRoute: false as const, auctionDropout: null };
     expect(reconcileSeatPrefs(s, s, same)).toBe(same);
   });
 });

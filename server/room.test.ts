@@ -320,8 +320,8 @@ describe("actions", () => {
       started(),
       (r) => r.game?.phase.kind === "moving" && r.game.current === 0,
     );
-    room = ok(room, seat(0), { t: "prefs", autoRoute: true }).room;
-    expect(room.seats[0]?.prefs.autoRoute).toBe(true);
+    room = ok(room, seat(0), { t: "prefs", autoRoute: "own" }).room;
+    expect(room.seats[0]?.prefs.autoRoute).toBe("own");
     expect(
       err(room, seat(0), { t: "prefs", dropOutOfAuction: true }).code,
     ).toBe("illegal");

@@ -4,7 +4,7 @@
 // fees it newly runs up. Fees are charged once per payee per trip, however far the train rides
 // that payee's track, and a rival's fee also counts against you for the money it hands them.
 // Dots that still arrive this turn are free.
-import { BOARD, type EdgeId, type NodeId } from "../data/board.ts";
+import { BOARD, getEdge, type EdgeId, type NodeId } from "../data/board.ts";
 import { ROUTE_RIVAL_FEE_WEIGHT, ROUTE_TURN_VALUE } from "./constants.ts";
 import { currentPlayer, fullRate, getPlayer } from "./queries.ts";
 import type { GameState, Payee, PlayerId, TrainKind } from "./types.ts";
@@ -149,6 +149,8 @@ export function cheapestRoute(
 export interface RouteOptions {
   // Plan by dots alone.
   ignoreFees?: boolean;
+  // Ride only railroads the player owns, however long that takes.
+  ownOnly?: boolean;
   // Overrides for tuning with the bot sim.
   turnValue?: number;
   rivalFeeWeight?: number;
@@ -203,14 +205,32 @@ export function planRoute(
 ): EdgeId[] {
   const p = getPlayer(state, playerId);
   if (p.at === null) return [];
+  const avoid = usedThisTurn(state, playerId);
+  if (opts.ownOnly)
+    for (const e of BOARD.edges)
+      if (state.owners[e.railroad] !== playerId) avoid.add(e.id);
   const choice = cheapestRoute(
     BOARD,
     p.at,
     target,
-    usedThisTurn(state, playerId),
+    avoid,
     routeCosts(state, playerId, opts),
   );
   return choice?.edges ?? [];
+}
+
+// Whether the player could get to a target entirely on their own railroads, but the suggested
+// route would take them over someone else's or the bank's.
+export function ownRouteDiffers(
+  state: GameState,
+  playerId: PlayerId,
+  target: NodeId,
+): boolean {
+  if (planRoute(state, playerId, target, { ownOnly: true }).length === 0)
+    return false;
+  return planRoute(state, playerId, target).some(
+    (id) => state.owners[getEdge(id).railroad] !== playerId,
+  );
 }
 
 // Where a train following `edges` from `from` stops after `moves` dots, or at `target` if it gets

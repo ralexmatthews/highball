@@ -17,10 +17,10 @@ import {
   forcedStep,
   getPlayer,
   legalSteps,
-  planRoute,
   targetNode,
   type GameState,
 } from "../engine/index.ts";
+import { autoRoutePath, type AutoRoute } from "../store/automation.ts";
 import { useGame } from "../store/gameStore.ts";
 import { useNet } from "../store/netStore.ts";
 import { LAYER, S, toWorld } from "./coords.ts";
@@ -43,19 +43,27 @@ function localActor(
   return who !== null && who === localPlayerId ? who : null;
 }
 
-function RoutePreview({ game, player }: { game: GameState; player: string }) {
+function RoutePreview({
+  game,
+  player,
+  mode,
+}: {
+  game: GameState;
+  player: string;
+  mode: AutoRoute;
+}) {
   const nodes = useMemo(() => {
     const p = getPlayer(game, player);
     const t = targetNode(p);
     if (t === null || p.at === null) return [];
     let cur = p.at;
     const out: number[] = [];
-    for (const eid of planRoute(game, player, t)) {
+    for (const eid of autoRoutePath(game, player, t, mode)) {
       cur = otherEnd(getEdge(eid), cur);
       out.push(cur);
     }
     return out;
-  }, [game, player]);
+  }, [game, player, mode]);
   return (
     <group>
       {nodes.map((n, i) => {
@@ -301,7 +309,7 @@ export function Highlights() {
     <group>
       {(showRoute || autoRoute) &&
         (kind === "move" || kind === "moving" || kind === "bonus") && (
-          <RoutePreview game={game} player={human} />
+          <RoutePreview game={game} player={human} mode={autoRoute} />
         )}
       {kind === "moving" && !autoRoute && forcedStep(game) === null && (
         <>

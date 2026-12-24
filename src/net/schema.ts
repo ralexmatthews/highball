@@ -23,6 +23,7 @@ const name = v.pipe(
 );
 const speed = v.picklist(["normal", "fast"]);
 const mapStyle = v.picklist(["classic", "realistic"]);
+const autoRoute = v.union([v.literal(false), v.picklist(["suggested", "own"])]);
 const declareAmount = v.picklist(DECLARE_OPTIONS);
 
 const bare = <T extends Action["type"]>(type: T) =>
@@ -102,7 +103,7 @@ export const ClientMsgSchema = v.variant("t", [
   }),
   v.strictObject({
     t: v.literal("prefs"),
-    autoRoute: v.optional(v.boolean()),
+    autoRoute: v.optional(autoRoute),
     dropOutOfAuction: v.optional(v.boolean()),
   }),
   v.strictObject({

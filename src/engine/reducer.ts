@@ -341,7 +341,7 @@ function startAuction(
     if (q && !q.out) bidders.push(q.id);
   }
   const r = getRailroad(railroad);
-  log(s, "sell", `${seller.name} put the ${r.name} up for auction`, seller.id);
+  log(s, "sell", `${seller.name} put the ${r.code} up for auction`, seller.id);
   if (bidders.length === 0) {
     bankBuys(s, seller, railroad);
     afterSale(s, owed, resume);
@@ -370,7 +370,7 @@ function bankBuys(s: GameState, seller: Player, railroad: string) {
   log(
     s,
     "sell",
-    `The bank bought the ${r.name} from ${seller.name} for ${money(amount)}`,
+    `The bank bought the ${r.code} from ${seller.name} for ${money(amount)}`,
     seller.id,
     amount,
   );
@@ -614,8 +614,8 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
     if (s.phase.kind !== "purchase")
       fail("You can only buy right after a payoff");
     const r = getRailroad(a.railroad);
-    if (s.owners[r.id] !== null) fail(`${r.name} is not for sale`);
-    if (!canBuyRailroad(s, p, r.id)) fail(`Not enough cash for the ${r.name}`);
+    if (s.owners[r.id] !== null) fail(`${r.code} is not for sale`);
+    if (!canBuyRailroad(s, p, r.id)) fail(`Not enough cash for the ${r.code}`);
     p.cash -= r.price;
     s.owners[r.id] = p.id;
     if (
@@ -633,7 +633,7 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
     log(
       s,
       "buy",
-      `${p.name} bought the ${r.name} for ${money(r.price)}`,
+      `${p.name} bought the ${r.code} for ${money(r.price)}`,
       p.id,
       r.price,
     );
@@ -714,7 +714,7 @@ const handlers: { [K in Action["type"]]: Handler<K> } = {
       log(
         s,
         "sell",
-        `${getPlayer(s, ph.highBidder).name} won the ${r.name} for ${money(ph.highBid)}`,
+        `${getPlayer(s, ph.highBidder).name} won the ${r.code} for ${money(ph.highBid)}`,
         ph.highBidder,
         ph.highBid,
       );

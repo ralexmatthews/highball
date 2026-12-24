@@ -134,14 +134,13 @@ function RailroadCard({ game, id }: { game: GameState; id: string }) {
     <div
       className="road-card"
       role="dialog"
-      aria-label={r.name}
+      aria-label={r.code}
       data-pointer-avoid
     >
       <div className="road-card-head" style={{ borderColor: r.color }}>
         <RoadSwatch road={r} />
         <span className="road-card-title">
-          <b>{r.name}</b>
-          <span className="road-card-code">{r.code}</span>
+          <b>{r.code}</b>
         </span>
         <button
           type="button"
@@ -275,7 +274,7 @@ function PlayersSheet({ game }: { game: GameState }) {
                 {ownedRailroads(game, p.id).map((rid) => {
                   const r = getRailroad(rid);
                   return (
-                    <span key={rid} className="pill" title={r.name}>
+                    <span key={rid} className="pill">
                       <RoadSwatch road={r} native />
                       {r.code}
                     </span>

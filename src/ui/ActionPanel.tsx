@@ -73,7 +73,7 @@ function AuctionBid({ game, me }: { game: GameState; me: Player }) {
   return (
     <>
       <div className="prompt">
-        {getPlayer(game, ph.seller).name} is auctioning the <b>{r.name}</b>{" "}
+        {getPlayer(game, ph.seller).name} is auctioning the <b>{r.code}</b>{" "}
         (list {money(r.price)})
       </div>
       <div className="hint">
@@ -207,9 +207,7 @@ function HumanControls({ game, p }: { game: GameState; p: Player }) {
                 <div key={rid} className="option sale">
                   <div className="sale-head">
                     <RoadSwatch road={r} />
-                    <span className="opt-main">
-                      {r.code} <small>{r.name}</small>
-                    </span>
+                    <span className="opt-main">{r.code}</span>
                   </div>
                   <div className="row">
                     <button
