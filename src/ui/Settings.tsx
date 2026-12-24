@@ -49,11 +49,13 @@ export function SwitchRow({
   desc,
   on,
   set,
+  disabled = false,
 }: {
   title: string;
   desc: string;
   on: boolean;
   set: (on: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <label className="set-row switch-row">
@@ -63,6 +65,7 @@ export function SwitchRow({
         role="switch"
         aria-checked={on}
         className="switch"
+        disabled={disabled}
         onClick={() => set(!on)}
       >
         <span className="switch-knob" />

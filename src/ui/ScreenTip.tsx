@@ -139,12 +139,17 @@ export function ScreenTip({ beforeJoin = false }: { beforeJoin?: boolean }) {
 
 export function FullscreenField() {
   const on = useFullscreen();
+  const supported = useSyncExternalStore(
+    subscribe,
+    () => readEnv().fullscreenApi,
+  );
   return (
     <SwitchRow
       title="Full screen"
       desc="Hide the browser's bars and give the board the whole screen."
       on={on}
       set={setFullscreen}
+      disabled={!supported && !on}
     />
   );
 }

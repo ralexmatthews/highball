@@ -2604,6 +2604,10 @@ form.join-code {
 .switch-row:active {
   background: rgba(43, 29, 16, 0.04);
 }
+.switch-row:has(.switch:disabled) {
+  background: none;
+  cursor: default;
+}
 .switch {
   position: relative;
   flex: none;
@@ -2614,6 +2618,10 @@ form.join-code {
   border-radius: 999px;
   background: var(--paper-2);
   transition: background 0.18s;
+}
+.switch:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .switch-knob {
   position: absolute;
