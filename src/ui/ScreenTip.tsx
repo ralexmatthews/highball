@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { CloseIcon, ShareIcon } from "./icons.tsx";
-import { canFullscreen, screenOffer, type ScreenEnv } from "./screenMode.ts";
+import { screenOffer, type ScreenEnv } from "./screenMode.ts";
 import { SwitchRow } from "./Settings.tsx";
 
 type WebkitDocument = Document & {
@@ -138,11 +138,7 @@ export function ScreenTip({ beforeJoin = false }: { beforeJoin?: boolean }) {
 }
 
 export function FullscreenField() {
-  const supported = useSyncExternalStore(subscribe, () =>
-    canFullscreen(readEnv()),
-  );
   const on = useFullscreen();
-  if (!supported && !on) return null;
   return (
     <SwitchRow
       title="Full screen"

@@ -15,15 +15,11 @@ export function isIPhone(userAgent: string): boolean {
   return /\b(iPhone|iPod)\b/.test(userAgent);
 }
 
-// iPhone Safari only takes videos full screen, and has shipped builds that report the API
-// as enabled when it isn't, so iPhones never count as supported.
-export function canFullscreen(env: ScreenEnv): boolean {
-  return env.fullscreenApi && !env.installed && !isIPhone(env.userAgent);
-}
-
 // The tip to show on a touch device still inside a browser tab.
 export function screenOffer(env: ScreenEnv): ScreenOffer {
   if (env.installed || !env.coarsePointer) return null;
+  // iPhone Safari only takes videos full screen, and has shipped builds that report the
+  // API as enabled when it isn't, so check for iPhones first.
   if (isIPhone(env.userAgent)) return "install";
-  return canFullscreen(env) ? "fullscreen" : null;
+  return env.fullscreenApi ? "fullscreen" : null;
 }

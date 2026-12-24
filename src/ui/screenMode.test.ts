@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  canFullscreen,
-  isIPhone,
-  screenOffer,
-  type ScreenEnv,
-} from "./screenMode.ts";
+import { isIPhone, screenOffer, type ScreenEnv } from "./screenMode.ts";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
@@ -65,18 +60,5 @@ describe("screenOffer", () => {
 
   it("offers nothing when there's no way to go full screen", () => {
     expect(screenOffer(env({ fullscreenApi: false }))).toBeNull();
-  });
-});
-
-describe("canFullscreen", () => {
-  it("is true wherever the API works, desktops included", () => {
-    expect(canFullscreen(env({}))).toBe(true);
-    expect(canFullscreen(env({ coarsePointer: false }))).toBe(true);
-  });
-
-  it("is false on iPhone, when installed, or without the API", () => {
-    expect(canFullscreen(env({ userAgent: IPHONE }))).toBe(false);
-    expect(canFullscreen(env({ installed: true }))).toBe(false);
-    expect(canFullscreen(env({ fullscreenApi: false }))).toBe(false);
   });
 });
