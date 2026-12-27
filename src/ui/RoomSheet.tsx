@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { normalizeDigits } from "../net/codes.ts";
-import { HOST_CODE_DIGITS } from "../net/protocol.ts";
+import { HOST_CODE_DIGITS, type RoomView } from "../net/protocol.ts";
 import type { PlayerId } from "../engine/index.ts";
 import { useNet } from "../store/netStore.ts";
 import { seatCode } from "./seats.ts";
@@ -38,8 +38,9 @@ export function RoomSheet() {
             and seat code <b>{you.rejoinCode}</b>
           </>
         )}
-        . If the TV closes, the host code gets its controls back.
+        .{room.tv && " If the TV closes, the host code gets its controls back."}
       </p>
+      {!room.tv && <SeatCodes room={room} />}
       <button type="button" className="btn" onClick={leaveRoom}>
         Leave game
       </button>
@@ -47,6 +48,28 @@ export function RoomSheet() {
         Leaving keeps your seat. You can rejoin from the main menu.
       </p>
     </div>
+  );
+}
+
+// Without a TV to show them on, any player can look up everyone's rejoin codes.
+function SeatCodes({ room }: { room: RoomView }) {
+  const codes = useNet((s) => s.revealedCodes);
+  const revealCodes = useNet((s) => s.revealCodes);
+  if (!codes)
+    return (
+      <button type="button" className="btn small" onClick={revealCodes}>
+        Show everyone's seat codes
+      </button>
+    );
+  return (
+    <dl className="codes">
+      {codes.map((c) => (
+        <Fragment key={c.index}>
+          <dt>{room.seats[c.index]?.name}</dt>
+          <dd className="code">{c.rejoinCode}</dd>
+        </Fragment>
+      ))}
+    </dl>
   );
 }
 

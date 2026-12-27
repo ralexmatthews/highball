@@ -64,6 +64,8 @@ export interface RoomView {
   seats: SeatView[];
   // Redacted: no rng or seed.
   game: GameState | null;
+  // A TV hosts this room. Without one everyone is on a phone, and leaderOf runs the lobby.
+  tv: boolean;
   hostConnected: boolean;
   // Sent to the host and to seated players, so anyone at the table can recover the host.
   hostRejoinCode: string | null;
@@ -84,7 +86,7 @@ export type ClientMsg =
   | { t: "reclaimHost"; rejoinCode: string }
   | { t: "editSeat"; name?: string; color?: PlayerColor }
   | { t: "leaveSeat" }
-  // Host lobby controls.
+  // Lobby controls, for the host or a TV-less room's leader.
   | {
       t: "configure";
       declareAmount?: DeclareAmount;
@@ -141,14 +143,17 @@ export type ServerMsg =
 
 // HTTP API.
 export interface CreateRoomRequest {
+  // False for a room with only phones. Defaults to true.
+  tv?: boolean;
   declareAmount?: DeclareAmount;
   speed?: BotSpeed;
   mapStyle?: MapStyle;
 }
 export interface CreateRoomResponse {
   code: string;
-  hostToken: string;
-  hostRejoinCode: string;
+  // Both null in a room without a TV.
+  hostToken: string | null;
+  hostRejoinCode: string | null;
 }
 export interface RoomInfoResponse {
   code: string;

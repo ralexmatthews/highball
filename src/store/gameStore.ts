@@ -65,6 +65,8 @@ interface Prefs {
   showOwners: boolean;
   // Glow under every railroad the local player owns.
   highlightMine: boolean;
+  // Host with this device as the TV, rather than playing on it.
+  hostTv: boolean;
 }
 
 export const MAX_VIEW_ANGLE = 45;
@@ -180,6 +182,7 @@ const DEFAULT_PREFS: Prefs = {
   viewAngle: 29,
   showOwners: true,
   highlightMine: false,
+  hostTv: true,
 };
 
 function loadPrefs(): Prefs {

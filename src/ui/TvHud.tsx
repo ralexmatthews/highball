@@ -86,7 +86,7 @@ function RoomChip() {
               <RoomMapStyleField value={room.config.mapStyle} />
             </>
           ) : (
-            <RecoverHost />
+            room.tv && <RecoverHost />
           )}
           <ViewAngleField />
           <button type="button" className="btn small ghost" onClick={leaveRoom}>

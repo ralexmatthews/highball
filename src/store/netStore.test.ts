@@ -57,6 +57,7 @@ function room(
     config: { declareAmount: 200_000, speed: "normal", mapStyle: "classic" },
     seats: [seat(0), seat(1), seat(2, true, "bot")],
     game,
+    tv: true,
     hostConnected: true,
     hostRejoinCode: "123456",
     you: {
@@ -270,6 +271,27 @@ describe("netStore connection", () => {
       code: "WXYZ",
       auth: { kind: "host", token: "host-tok" },
     });
+  });
+
+  it("takes a seat itself in a room without a TV", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code: "WXYZ",
+          hostToken: null,
+          hostRejoinCode: null,
+        }),
+      ),
+    );
+    await useNet.getState().hostRoom({ tv: false });
+    expect(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).toEqual({
+      tv: false,
+    });
+    expect(path).toBe("/r/WXYZ");
+    expect(sessions().get("WXYZ", "host")).toBeNull();
+    const ws = FakeSocket.last();
+    ws.open();
+    expect(ws.sentOf("hello")[0]?.auth).toEqual({ kind: "view" });
   });
 
   it("reports a failed host request", async () => {

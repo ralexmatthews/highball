@@ -11,6 +11,7 @@ import {
   type RoomCtx,
 } from "./room.ts";
 import type { RoomData } from "./roomTypes.ts";
+import { roomViewFor } from "./roomView.ts";
 
 const HOST: Caller = { kind: "host" };
 const VIEW: Caller = { kind: "view" };
@@ -208,6 +209,62 @@ describe("lobby", () => {
       },
       { name: "Ida", color: "yellow", kind: "bot" },
     ]);
+  });
+});
+
+describe("a room without a TV", () => {
+  function phones(): RoomData {
+    let room = createRoom("ABCD", { tv: false }, makeCtx()).room;
+    for (const [name, color] of [
+      ["Ann", "red"],
+      ["Bo", "blue"],
+      ["Cy", "green"],
+    ] as const)
+      room = ok(room, VIEW, { t: "join", name, color }).room;
+    return room;
+  }
+  const gone = (...seats: number[]) =>
+    makeCtx({ seatAwayMs: (i) => (seats.includes(i) ? 100 : null) });
+  const controls: RoomCmd[] = [
+    { t: "configure", speed: "fast" },
+    { t: "addBot" },
+    { t: "removeSeat", seatIndex: 2 },
+    { t: "start" },
+  ];
+
+  it("is run by the first person in", () => {
+    const room = phones();
+    for (const cmd of controls) {
+      expect(err(room, seat(1), cmd).code).toBe("forbidden");
+      expect(err(room, VIEW, cmd).code).toBe("forbidden");
+      ok(room, seat(0), cmd);
+    }
+    // Bo moves up when Ann leaves.
+    const left = ok(room, seat(0), { t: "leaveSeat" }).room;
+    expect(left.seats[0]?.name).toBe("Bo");
+    expect(ok(left, seat(0), { t: "start" }).room.status).toBe("playing");
+  });
+
+  it("is run by the next person while the first is gone", () => {
+    const room = phones();
+    for (const cmd of controls) {
+      ok(room, seat(1), cmd, gone(0));
+      expect(err(room, seat(2), cmd, gone(0)).code).toBe("forbidden");
+      ok(room, seat(2), cmd, gone(0, 1));
+    }
+  });
+
+  it("has no host to become", () => {
+    const { room, hostToken } = createRoom("ABCD", { tv: false }, makeCtx());
+    expect(hostToken).toBeNull();
+    expect(room.hostTokenHash).toBeNull();
+    for (const rejoinCode of ["", "null", "000000"])
+      expect(err(room, VIEW, { t: "reclaimHost", rejoinCode }).code).toBe(
+        "bad_code",
+      );
+    const presence = { seats: [], hostConnected: false };
+    expect(roomViewFor(room, { kind: "view" }, presence).tv).toBe(false);
+    expect(roomViewFor(newRoom(), { kind: "view" }, presence).tv).toBe(true);
   });
 });
 

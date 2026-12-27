@@ -2,7 +2,7 @@
 
 _(working title)_
 
-A railroad tycoon board game in the browser: you against bots on a 3D tabletop map of the United States, or a living-room game where the TV shows the board and everyone plays from their phone. Roll dice to move your train, haul freight between cities for cash, buy railroads so you pay less to travel and your rivals pay you more, then race home once you're rich.
+A railroad tycoon board game in the browser: you against bots on a 3D tabletop map of the United States, a living-room game where the TV shows the board and everyone plays from their phone, or the same with only the phones. Roll dice to move your train, haul freight between cities for cash, buy railroads so you pay less to travel and your rivals pay you more, then race home once you're rich.
 
 The mechanics are in the tradition of classic dice-driven rail games like Rail Baron and Boxcars. The railroads are real mid-1950s American companies running on their historical main lines; the board, payout and destination tables, art and name are this project's own. See [Originality](#originality).
 
@@ -61,6 +61,8 @@ human input / bot policy ──► Action ──► engine.apply(state, action) 
 ### Multiplayer
 
 Jackbox-style couch play. The host device (an iPad or laptop, AirPlay-mirrored to the TV if you like) picks **Host a game**, sets up seats and bots, and starts. Phones open the site, enter the 4-letter code (or scan the QR), and each plays one seat with the usual UI. Single-player stays fully local and offline; online play never touches its save.
+
+**Just phones** in the Host tab does the same without a TV. Whoever makes the game plays on that phone too, and sends the link or shows the QR code from it. The first person in who is connected runs the lobby (`leaderOf` in `src/net/leader.ts`), so the rest can go on if that phone drops. There is no host code: anyone playing can look up the seat codes in their menu, and `/tv/CODE` only watches.
 
 - **The server is the source of truth.** It holds each room in memory, runs `apply`, the bots and auto-moves (the same `nextAutoAction` single-player uses), and sends each device its own view of the room. Clients never apply actions online, and the RNG is stripped from what they receive so rolls can't be predicted.
 - **Built to survive a bad night:**
@@ -124,7 +126,8 @@ All numbers live in `src/engine/constants.ts`.
 19. **Playtest fixes, round 2:** the moves counter includes the bonus die; when your own railroads go all the way but the suggested route leaves them, auto-route splits into "Auto suggested route" and "Auto my routes"; the realistic map is lighter, so track and dots stand out and the ocean, Canada and Mexico show; railroads go by their initials everywhere but the Railroads sheet; the railroad cards along the bottom of the map are gone. _(done)_
 20. **Bot strategies:** each bot is secretly dealt one of seven strategies per game, with no repeats: a tycoon that saves for expensive railroads, a bargain hunter, a network builder, a monopolist that corners the lines into the same cities, and fans of the West, North and Northeast. It decides what a bot buys, how high it bids and what it sells first. `pnpm sim` plays games in parallel and reports each strategy's win rate. _(done)_
 21. **Offline play:** after one online visit, a service worker keeps the whole game on the device, so it opens and plays single player with no connection. Page loads still try the network first, and Host, Join and Rejoin wait until you're back online. _(done; real-iPhone test pending)_
-22. **Later:** TV screens for big moments (auctions, purchases, payouts), terrain relief shading, smarter bots, sound, undo for misclicks, a real-device touch pass, LAN-only mode without internet, rematch with the same seats.
+22. **Just phones:** a game can be hosted without a TV, with the lobby on the first player's phone. _(done; real-phone test pending)_
+23. **Later:** TV screens for big moments (auctions, purchases, payouts), terrain relief shading, smarter bots, sound, undo for misclicks, a real-device touch pass, LAN-only mode without internet, rematch with the same seats.
 
 ## Originality
 

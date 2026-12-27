@@ -12,6 +12,7 @@ import { ManagerUnavailableError, type RoomManager } from "./rooms.ts";
 const MAX_BODY_BYTES = 4096;
 
 const CreateRoomSchema = v.strictObject({
+  tv: v.optional(v.boolean()),
   declareAmount: v.optional(v.picklist(DECLARE_OPTIONS)),
   speed: v.optional(v.picklist(["normal", "fast"])),
   mapStyle: v.optional(v.picklist(["classic", "realistic"])),

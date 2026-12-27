@@ -35,6 +35,7 @@ function room(rev: number, game: GameState | null = null): RoomView {
     config: { declareAmount: 200_000, speed: "normal", mapStyle: "classic" },
     seats: [],
     game,
+    tv: true,
     hostConnected: true,
     hostRejoinCode: null,
     you: null,

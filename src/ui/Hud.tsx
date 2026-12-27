@@ -354,7 +354,7 @@ function MenuSheet() {
           </SettingsGroup>
         )}
         <SettingsGroup title="Display">
-          {!online ? (
+          {!online || room?.tv === false ? (
             <MapStyleRow />
           ) : host ? (
             room && (

@@ -60,7 +60,10 @@ describe("RoomManager", () => {
     await store.release();
     const { code, hostToken } = await creating;
     const host = fakeClient();
-    await manager.attach(code, host.client, { kind: "host", token: hostToken });
+    await manager.attach(code, host.client, {
+      kind: "host",
+      token: hostToken!,
+    });
     for (let i = 0; i < 3; i++) manager.command(host.client, { t: "addBot" });
     expect(store.inFlight).toBe(1);
     await store.release();
@@ -89,7 +92,7 @@ describe("RoomManager", () => {
     const back = fakeClient();
     const r = await manager.attach(idle.code, back.client, {
       kind: "host",
-      token: idle.hostToken,
+      token: idle.hostToken!,
     });
     expect(r.ok).toBe(true);
     expect(back.msgs[0]).toMatchObject({ t: "welcome", role: "host" });
@@ -111,7 +114,10 @@ describe("RoomManager", () => {
     const manager = new RoomManager({ store: new MemoryRoomStore(), clock });
     const { code, hostToken } = await manager.create({});
     const host = fakeClient();
-    await manager.attach(code, host.client, { kind: "host", token: hostToken });
+    await manager.attach(code, host.client, {
+      kind: "host",
+      token: hostToken!,
+    });
     const phone = fakeClient();
     await manager.attach(code, phone.client, { kind: "view" });
     manager.command(phone.client, { t: "join", name: "Ann", color: "red" });

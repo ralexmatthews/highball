@@ -21,6 +21,7 @@ import {
 } from "./config.ts";
 import {
   createRoom,
+  hasTv,
   reduceRoom,
   reviveRoom,
   type Caller,
@@ -435,13 +436,15 @@ export class RoomManager {
     this.accept(live, result, client);
   }
 
+  // For the host, or for anyone with a seat when there's no TV to show them on.
   revealCodes(client: RoomClient): void {
     const s = this.sessions.get(client);
-    if (!s || viewerOf(s.live.room, s.auth).kind !== "host") {
+    const allowed = s && hasTv(s.live.room) ? "host" : "seat";
+    if (!s || viewerOf(s.live.room, s.auth).kind !== allowed) {
       client.send({
         t: "reject",
         code: "forbidden",
-        message: "Only the host can see seat codes",
+        message: "You can't see the seat codes",
       });
       return;
     }

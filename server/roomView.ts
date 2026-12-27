@@ -4,6 +4,7 @@ import {
   type RoomView,
   type ServerMsg,
 } from "../src/net/protocol.ts";
+import { hasTv } from "./room.ts";
 import type { RoomData } from "./roomTypes.ts";
 
 export type Viewer =
@@ -48,6 +49,7 @@ export function roomViewFor(
       room.game === null || room.status === "incompatible"
         ? null
         : redactState(room.game),
+    tv: hasTv(room),
     hostConnected: presence.hostConnected,
     hostRejoinCode: viewer.kind === "view" ? null : room.hostRejoinCode,
     you:

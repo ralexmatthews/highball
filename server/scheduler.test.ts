@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chooseAction } from "../src/bots/policy.ts";
-import { createGame, type Action } from "../src/engine/index.ts";
+import { apply, createGame, type Action } from "../src/engine/index.ts";
 import { defaultPrefs } from "./room.ts";
 import {
   ROOM_DATA_VERSION,
@@ -79,6 +79,24 @@ describe("BotScheduler", () => {
     if (!game) throw new Error("no game");
     expect(submitted).toEqual([chooseAction(game, "p0")]);
     expect(scheduler.pending("ABCD")).toBeNull();
+  });
+
+  it("holds a bot's destination roll up for the TV, if there is one", () => {
+    const room = playingRoom([seatOf("bot"), seatOf("human")]);
+    const { game } = room;
+    if (!game) throw new Error("no game");
+    // The bot has just landed its home region and rolls for the city next.
+    const landed = apply(game, { type: "rollHomeRegion", player: "p0" });
+    if (landed.error !== undefined) throw new Error(landed.error);
+    const waits = (hostTokenHash: string | null) => {
+      const now = { ...room, game: landed.state, hostTokenHash };
+      const { clock, scheduler, submitted } = setup(now);
+      scheduler.arm(now);
+      clock.advance(1_000);
+      return submitted.length === 0;
+    };
+    expect(waits("host")).toBe(true);
+    expect(waits(null)).toBe(false);
   });
 
   it("drops a timer armed for an older rev", () => {

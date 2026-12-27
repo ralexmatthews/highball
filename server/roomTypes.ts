@@ -24,8 +24,9 @@ export interface RoomData {
   code: string;
   createdAt: number;
   updatedAt: number;
-  hostTokenHash: string;
-  hostRejoinCode: string;
+  // Both null in a room without a TV.
+  hostTokenHash: string | null;
+  hostRejoinCode: string | null;
   config: RoomConfig;
   seats: SeatData[];
   // Bumped by every accepted command; persistence never overwrites a newer rev.

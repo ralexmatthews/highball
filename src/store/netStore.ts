@@ -70,7 +70,7 @@ export interface NetStore {
   pendingActionId: string | null;
   // Most recent rejection, shown as a toast.
   lastError: { code: ErrorCode; message: string } | null;
-  // Seat rejoin codes, once the host asks to see them.
+  // Seat rejoin codes, once this device asks to see them.
   revealedCodes: { index: number; rejoinCode: string }[] | null;
   // The room this device was last in, so the menu can offer to rejoin it.
   lastRoom: { code: string; kind: "seat" | "tv" } | null;
@@ -362,7 +362,7 @@ function applyRoom(room: RoomView, role?: Role) {
   };
   if (role !== undefined) {
     patch.role = role;
-    if (role !== "host") patch.revealedCodes = null;
+    if (role !== st.role) patch.revealedCodes = null;
   }
   useNet.setState(patch);
   syncGame(room, prev);
@@ -535,7 +535,10 @@ export const useNet = create<NetStore>((set, get) => ({
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       body = (await res.json()) as CreateRoomResponse;
-      if (!isRoomCode(body.code) || typeof body.hostToken !== "string")
+      if (
+        !isRoomCode(body.code) ||
+        (body.hostToken !== null && typeof body.hostToken !== "string")
+      )
         throw new Error("bad response");
     } catch {
       set({
@@ -545,6 +548,11 @@ export const useNet = create<NetStore>((set, get) => ({
             "Couldn't create a room. Check your connection and try again.",
         },
       });
+      return;
+    }
+    // Without a TV this device takes a seat like everyone else.
+    if (body.hostToken === null) {
+      get().openRoom({ kind: "seat", code: body.code });
       return;
     }
     saveCreds(body.code, "host", body.hostToken);

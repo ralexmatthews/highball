@@ -102,7 +102,7 @@ function CodeField({ code }: { code: string }) {
   );
 }
 
-// Seat recovery: the 4-digit code shown on the old phone or the TV.
+// Seat recovery: the 4-digit code shown on the old phone, the TV or another player's phone.
 export function ReclaimSeat({
   label,
   autoFocus = false,
@@ -187,13 +187,22 @@ function JoinForm({ seats }: { seats: readonly SeatView[] }) {
 }
 
 // Game in progress and this device has no seat: pick yours and enter its code.
-function SeatPicker({ seats }: { seats: readonly SeatView[] }) {
+function SeatPicker({
+  seats,
+  tv,
+}: {
+  seats: readonly SeatView[];
+  tv: boolean;
+}) {
   const [picked, setPicked] = useState<number | null>(null);
   return (
     <div className="seat-picker">
       <p className="prompt">
         This game has started. If you were playing, find your seat and enter its
-        4-digit code. The host can show it on the TV.
+        4-digit code.{" "}
+        {tv
+          ? "The host can show it on the TV."
+          : "Anyone playing can show it from their menu."}
       </p>
       <ul className="seat-list">
         {seats.map((s) => (
@@ -240,7 +249,7 @@ export function Join() {
         <ScreenTip beforeJoin />
         {missing && (
           <p className="notice">
-            Couldn't find game <b>{code}</b>. Check the code on the TV.
+            Couldn't find game <b>{code}</b>. Check the code and try again.
           </p>
         )}
         {room?.status === "lobby" && room.seats.length > 0 && (
@@ -258,7 +267,9 @@ export function Join() {
           </div>
         )}
         {room?.status === "lobby" && <JoinForm seats={room.seats} />}
-        {room && room.status !== "lobby" && <SeatPicker seats={room.seats} />}
+        {room && room.status !== "lobby" && (
+          <SeatPicker seats={room.seats} tv={room.tv} />
+        )}
         <div className="join-foot">
           <button type="button" className="btn ghost small" onClick={leaveRoom}>
             Back to menu

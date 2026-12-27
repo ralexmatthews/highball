@@ -13,6 +13,7 @@ import {
   type PlayerColor,
 } from "../src/engine/index.ts";
 import { normalizeDigits } from "../src/net/codes.ts";
+import { leaderOf } from "../src/net/leader.ts";
 import {
   HOST_CODE_DIGITS,
   SEAT_CODE_DIGITS,
@@ -103,15 +104,16 @@ export function createRoom(
   code: string,
   req: CreateRoomRequest,
   ctx: RoomCtx,
-): { room: RoomData; hostToken: string } {
-  const hostToken = ctx.newToken();
+): { room: RoomData; hostToken: string | null } {
+  const hostToken = req.tv === false ? null : ctx.newToken();
   const room: RoomData = {
     v: ROOM_DATA_VERSION,
     code,
     createdAt: ctx.now,
     updatedAt: ctx.now,
-    hostTokenHash: ctx.hash(hostToken),
-    hostRejoinCode: ctx.newRejoinCode(HOST_CODE_DIGITS),
+    hostTokenHash: hostToken === null ? null : ctx.hash(hostToken),
+    hostRejoinCode:
+      hostToken === null ? null : ctx.newRejoinCode(HOST_CODE_DIGITS),
     config: {
       declareAmount: req.declareAmount ?? DEFAULT_DECLARE_AMOUNT,
       speed: req.speed ?? "normal",
@@ -123,6 +125,21 @@ export function createRoom(
     status: "lobby",
   };
   return { room, hostToken };
+}
+
+export function hasTv(room: RoomData): boolean {
+  return room.hostTokenHash !== null;
+}
+
+// The TV runs its room; without one, whichever seat leaderOf picks does.
+function runsRoom(room: RoomData, caller: Caller, ctx: RoomCtx): boolean {
+  if (hasTv(room)) return caller.kind === "host";
+  if (caller.kind !== "seat") return false;
+  const seats = room.seats.map((s, i) => ({
+    kind: s.kind,
+    connected: ctx.seatAwayMs(i) === null,
+  }));
+  return caller.index === leaderOf(seats);
 }
 
 // A room loaded from the store: games saved by another engine or board can't be resumed.
@@ -252,7 +269,7 @@ export function reduceRoom(
     }
 
     case "configure": {
-      if (caller.kind !== "host")
+      if (!runsRoom(room, caller, ctx))
         return fail("forbidden", "Only the host can change settings");
       if (cmd.declareAmount !== undefined && !lobby)
         return fail("not_lobby", "The game has already started");
@@ -270,7 +287,7 @@ export function reduceRoom(
     }
 
     case "addBot": {
-      if (caller.kind !== "host")
+      if (!runsRoom(room, caller, ctx))
         return fail("forbidden", "Only the host can add bots");
       if (!lobby) return fail("not_lobby", "The game has already started");
       if (room.seats.length >= MAX_PLAYERS)
@@ -291,7 +308,7 @@ export function reduceRoom(
     }
 
     case "removeSeat": {
-      if (caller.kind !== "host")
+      if (!runsRoom(room, caller, ctx))
         return fail("forbidden", "Only the host can remove players");
       if (!lobby) return fail("not_lobby", "The game has already started");
       if (!room.seats[cmd.seatIndex])
@@ -304,7 +321,7 @@ export function reduceRoom(
     }
 
     case "start": {
-      if (caller.kind !== "host")
+      if (!runsRoom(room, caller, ctx))
         return fail("forbidden", "Only the host can start the game");
       if (!lobby) return fail("not_lobby", "The game has already started");
       if (room.seats.length < MIN_PLAYERS)

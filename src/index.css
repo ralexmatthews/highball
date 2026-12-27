@@ -1903,6 +1903,25 @@ form.join-code {
 .seat-lobby-room p {
   margin: 0;
 }
+.invite {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.invite .qr {
+  width: 100%;
+}
+.invite .hint {
+  margin: 2px 0 8px;
+}
+.seat-lobby .lobby-start {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.seat-lobby .lobby-start .btn {
+  white-space: nowrap;
+}
 .prompt.waiting {
   display: flex;
   align-items: center;

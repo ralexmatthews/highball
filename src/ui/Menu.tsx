@@ -88,6 +88,8 @@ function HostPanel({
 }) {
   const speed = useGame((s) => s.prefs.speed);
   const mapStyle = useGame((s) => s.prefs.mapStyle);
+  const tv = useGame((s) => s.prefs.hostTv);
+  const setPrefs = useGame((s) => s.setPrefs);
   const hostRoom = useNet((s) => s.hostRoom);
   const [hosting, setHosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +99,7 @@ function HostPanel({
     setHosting(true);
     setError(null);
     await hostRoom({
+      tv,
       declareAmount: DECLARE_OPTIONS.find((a) => a === declareAmount),
       speed,
       mapStyle,
@@ -113,14 +116,33 @@ function HostPanel({
   return (
     <div className="home-panel">
       <SettingsGroup title="Host a game">
+        <SettingRow
+          title="Screens"
+          desc="Put the board on a TV for everyone, or play with only phones."
+        >
+          <div className="seg">
+            {[true, false].map((on) => (
+              <button
+                key={String(on)}
+                type="button"
+                className={on === tv ? "on" : ""}
+                onClick={() => setPrefs({ hostTv: on })}
+              >
+                {on ? "TV + phones" : "Just phones"}
+              </button>
+            ))}
+          </div>
+        </SettingRow>
         <WinWithRow value={declareAmount} onChange={setDeclareAmount} />
         <BotSpeedRow />
         <MapStyleRow />
       </SettingsGroup>
       <p className="hint" role="status">
-        {online
-          ? "Open this on the TV. Everyone else scans its code to join from their phone."
-          : "You're offline. Hosting a game needs a connection."}
+        {!online
+          ? "You're offline. Hosting a game needs a connection."
+          : tv
+            ? "Open this on the TV. Everyone else scans its code to join from their phone."
+            : "Do this on your own phone. You play on it too, and it has the code for everyone else to join."}
       </p>
       <div className="menu-actions">
         <button
@@ -168,7 +190,7 @@ function JoinPanel() {
       </label>
       <p className="hint" role="status">
         {online
-          ? "The 4-letter code on the TV."
+          ? "The 4-letter code on the TV or on another player's phone."
           : "You're offline. Joining a game needs a connection."}
       </p>
       <button type="submit" className="btn primary" disabled={!ok}>

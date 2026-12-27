@@ -1,6 +1,7 @@
 import type { Action, PlayerId } from "../src/engine/index.ts";
 import { seatPlayerId } from "../src/net/protocol.ts";
 import { nextAutoAction, type SeatAuto } from "../src/store/automation.ts";
+import { hasTv } from "./room.ts";
 import type { RoomData } from "./roomTypes.ts";
 
 export interface Clock {
@@ -60,7 +61,8 @@ export class BotScheduler {
     const next = nextAutoAction(room.game, {
       speed: room.config.speed,
       seat: (id) => seatAutoFor(room, id),
-      revealPause: true,
+      // Phones only show their own rolls.
+      revealPause: hasTv(room),
     });
     if (next === null) return;
     const { code, rev } = room;

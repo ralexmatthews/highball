@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { actor } from "../src/engine/index.ts";
+import { leaderOf } from "../src/net/leader.ts";
 import { STAND_IN_GRACE_MS, type RoomView } from "../src/net/protocol.ts";
 import type { RunningServer } from "./index.ts";
 import { MemoryRoomStore } from "./store/memory.ts";
@@ -59,7 +60,7 @@ async function table(srv: RunningServer, bots: number) {
   });
   const host = await connect(srv, created.code, {
     kind: "host",
-    token: created.hostToken,
+    token: created.hostToken!,
   });
   expect(host.role).toBe("host");
   const a = await joinSeat(srv, created.code, "Ann", "red");
@@ -70,7 +71,14 @@ async function table(srv: RunningServer, bots: number) {
   await host.waitRoom((r) => r.status === "playing");
   await a.waitRoom((r) => r.status === "playing");
   await b.waitRoom((r) => r.status === "playing");
-  return { ...created, host, a, b };
+  return {
+    code: created.code,
+    hostToken: created.hostToken!,
+    hostRejoinCode: created.hostRejoinCode!,
+    host,
+    a,
+    b,
+  };
 }
 
 const playing = (r: RoomView) => r.game?.phase.kind === "homeRegion";
@@ -137,6 +145,40 @@ describe("multiplayer server", () => {
     const info = await fetch(`${srv.url}/api/rooms/${code}`);
     expect(((await info.json()) as { status: string }).status).toBe("over");
   }, 90_000);
+
+  it("plays a full game with nothing but two phones", async () => {
+    const srv = await boot();
+    const { code, hostToken } = await createRoomHttp(srv, {
+      tv: false,
+      declareAmount: 100_000,
+    });
+    expect(hostToken).toBeNull();
+    const a = await joinSeat(srv, code, "Ann", "red");
+    const b = await joinSeat(srv, code, "Bo", "blue");
+    b.send({ t: "start" });
+    expect((await b.next("reject")).code).toBe("forbidden");
+    b.send({ t: "revealCodes" });
+    const codes = await b.next("codes");
+    expect(codes.seats.map((s) => s.rejoinCode)).toEqual([
+      a.room?.you?.rejoinCode,
+      b.room?.you?.rejoinCode,
+    ]);
+    const guest = await connect(srv, code);
+    guest.send({ t: "revealCodes" });
+    expect((await guest.next("reject")).code).toBe("forbidden");
+
+    // Bo can start alone while Ann's phone is gone.
+    const token = a.token ?? "";
+    await a.close();
+    await b.waitRoom((r) => leaderOf(r.seats) === 1);
+    b.send({ t: "start" });
+    await b.waitRoom((r) => r.status === "playing");
+    const back = await connect(srv, code, { kind: "seat", token });
+    const stops = [driveHuman(back, "a"), driveHuman(b, "b")];
+    const over = await b.waitRoom((r) => r.status === "over", 60_000);
+    stops.forEach((s) => s());
+    expect(over).toMatchObject({ tv: false, hostRejoinCode: null });
+  }, 70_000);
 
   it("compresses socket messages", async () => {
     const srv = await boot();
